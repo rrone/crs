@@ -519,6 +519,105 @@ class DataWarehouse
     }
 
     /**
+     * Search the Composite Referee Certification & Training report using criteria extracted from an uploaded CSV
+     * (AdminID, First Name, Last Name, Email).
+     *
+     * @param string $userKey
+     * @param array{adminIds?: string[], emails?: string[], namePairs?: array<int, array{0: string, 1: string}>, firstNames?: string[], lastNames?: string[]} $criteria
+     * @param int $limit
+     * @return array[]
+     * @throws Doctrine\DBAL\Exception
+     */
+    public function searchCompositeRefCertsByCsv(
+        string $userKey,
+        array $criteria,
+        int $limit = 250
+    ): array {
+        $adminIds = array_values(array_unique(array_filter($criteria['adminIds'] ?? [], static fn (string $v): bool => '' !== $v)));
+        $emails = array_values(array_unique(array_filter($criteria['emails'] ?? [], static fn (string $v): bool => '' !== $v)));
+        $namePairs = $criteria['namePairs'] ?? [];
+        $firstNames = array_values(array_unique(array_filter($criteria['firstNames'] ?? [], static fn (string $v): bool => '' !== $v)));
+        $lastNames = array_values(array_unique(array_filter($criteria['lastNames'] ?? [], static fn (string $v): bool => '' !== $v)));
+
+        $clauses = [];
+        $params = [
+            'userKey' => '%'.$userKey.'%',
+            'my' => CurrentMY,
+        ];
+
+        if (!empty($adminIds)) {
+            $placeholders = [];
+            foreach ($adminIds as $i => $id) {
+                $param = 'csvId'.$i;
+                $params[$param] = mb_strtolower($id);
+                $placeholders[] = ":$param";
+            }
+            $clauses[] = 'LOWER(`AdminID`) IN ('.implode(', ', $placeholders).')';
+        }
+
+        if (!empty($emails)) {
+            $placeholders = [];
+            foreach ($emails as $i => $email) {
+                $param = 'csvEmail'.$i;
+                $params[$param] = mb_strtolower($email);
+                $placeholders[] = ":$param";
+            }
+            $clauses[] = 'LOWER(`Email`) IN ('.implode(', ', $placeholders).')';
+        }
+
+        foreach ($namePairs as $i => $pair) {
+            $fnParam = 'csvFn'.$i;
+            $lnParam = 'csvLn'.$i;
+            $params[$fnParam] = mb_strtolower($pair[0]);
+            $params[$lnParam] = mb_strtolower($pair[1]);
+            $clauses[] = "(LOWER(`First_Name`) = :$fnParam AND LOWER(`Last_Name`) = :$lnParam)";
+        }
+
+        if (!empty($firstNames)) {
+            $placeholders = [];
+            foreach ($firstNames as $i => $fn) {
+                $param = 'csvOnlyFn'.$i;
+                $params[$param] = mb_strtolower($fn);
+                $placeholders[] = ":$param";
+            }
+            $clauses[] = 'LOWER(`First_Name`) IN ('.implode(', ', $placeholders).')';
+        }
+
+        if (!empty($lastNames)) {
+            $placeholders = [];
+            foreach ($lastNames as $i => $ln) {
+                $param = 'csvOnlyLn'.$i;
+                $params[$param] = mb_strtolower($ln);
+                $placeholders[] = ":$param";
+            }
+            $clauses[] = 'LOWER(`Last_Name`) IN ('.implode(', ', $placeholders).')';
+        }
+
+        if (empty($clauses)) {
+            return [];
+        }
+
+        $safeLimit = max(1, min($limit, 500));
+        $whereMatch = implode(' OR ', $clauses);
+
+        $sql = "
+            SELECT *
+            FROM crs_rpt_ref_certs
+            WHERE `sar` LIKE :userKey
+                AND `MY` >= :my
+                AND ($whereMatch)
+            ORDER BY `Section`, `Area`, ABS(`Region`),
+                FIELD(`CertificationDesc`, 'National Referee','National 2 Referee', 'Advanced Referee',
+                'Intermediate Referee', 'Regional Referee', 'Regional Referee & Safe Haven Referee',
+                'Assistant Referee', 'Assistant Referee & Safe Haven Referee', '8U Official',
+                '8U Official & Safe Haven Referee', ''), `Last_Name`, `First_Name`, `AdminID`
+            LIMIT $safeLimit
+        ";
+
+        return $this->properCaseNames($this->conn->fetchAllAssociative($sql, $params));
+    }
+
+    /**
      * @return array[]
      * @throws Doctrine\DBAL\Exception
      */

@@ -79,22 +79,35 @@ class ReportsController extends AbstractController2
         $session = $this->request->getSession();
         $this->user = $session->get('user');
 
-        $field = (string) $request->query->get('field', 'all');
-        if (!array_key_exists($field, self::SEARCH_FIELDS)) {
-            $field = 'all';
-        }
+        $isCsv = $request->query->getBoolean('csv');
+        if ($isCsv) {
+            $criteria = $session->get('csv_search_criteria');
+            if (!is_array($criteria) || empty($criteria)) {
+                return $this->redirectToRoute('reports');
+            }
+            $results = $this->dw->searchCompositeRefCertsByCsv(
+                $this->getUserKey(),
+                $criteria,
+                self::SEARCH_LIMIT
+            );
+        } else {
+            $field = (string) $request->query->get('field', 'all');
+            if (!array_key_exists($field, self::SEARCH_FIELDS)) {
+                $field = 'all';
+            }
 
-        $query = trim((string) $request->query->get('q', ''));
-        if ('' === $query) {
-            return $this->redirectToRoute('reports');
-        }
+            $query = trim((string) $request->query->get('q', ''));
+            if ('' === $query) {
+                return $this->redirectToRoute('reports');
+            }
 
-        $results = $this->dw->searchCompositeRefCerts(
-            $this->getUserKey(),
-            $field,
-            $query,
-            self::SEARCH_LIMIT
-        );
+            $results = $this->dw->searchCompositeRefCerts(
+                $this->getUserKey(),
+                $field,
+                $query,
+                self::SEARCH_LIMIT
+            );
+        }
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -148,11 +161,228 @@ class ReportsController extends AbstractController2
     }
 
     /**
+     * Export AdminID, First Name, Last Name, and Email as CSV.
+     * When the search query is blank (and not a CSV upload export), outputs only the header row.
+     *
+     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
+     */
+    #[Route("/reports/export-csv", name: "reports_export_csv")]
+    public function exportCsv(Request $request): RedirectResponse|Response
+    {
+        if (!$this->isAuthorized()) {
+            return $this->redirectToRoute('logon');
+        }
+
+        $this->logStamp($request);
+        $session = $this->request->getSession();
+        $this->user = $session->get('user');
+
+        $results = [];
+        $isCsv = $request->query->getBoolean('csv');
+        if ($isCsv) {
+            $criteria = $session->get('csv_search_criteria');
+            if (is_array($criteria) && !empty($criteria)) {
+                $results = $this->dw->searchCompositeRefCertsByCsv(
+                    $this->getUserKey(),
+                    $criteria,
+                    self::SEARCH_LIMIT
+                );
+            }
+        } else {
+            $query = trim((string) $request->query->get('q', ''));
+            if ('' !== $query) {
+                $field = (string) $request->query->get('field', 'all');
+                if (!array_key_exists($field, self::SEARCH_FIELDS)) {
+                    $field = 'all';
+                }
+
+                $results = $this->dw->searchCompositeRefCerts(
+                    $this->getUserKey(),
+                    $field,
+                    $query,
+                    self::SEARCH_LIMIT
+                );
+            }
+        }
+
+        $stream = fopen('php://temp', 'r+');
+        fputcsv($stream, ['AdminID', 'First Name', 'Last Name', 'Email'], ',', '"', '\\');
+
+        foreach ($results as $row) {
+            fputcsv($stream, [
+                $row['AdminID'] ?? '',
+                $row['First_Name'] ?? '',
+                $row['Last_Name'] ?? '',
+                $row['Email'] ?? '',
+            ], ',', '"', '\\');
+        }
+
+        rewind($stream);
+        $csvContent = stream_get_contents($stream);
+        fclose($stream);
+
+        $userParts = explode(' ', (string) $this->user->name);
+        $u = strtoupper(str_replace('/', '', end($userParts)));
+        $ts = (new DateTime('now', new DateTimeZone('America/Los_Angeles')))->format('Ymd_His');
+        $filename = "Volunteers.{$u}.{$ts}.csv";
+
+        $response = new Response($csvContent);
+        $response->headers->set('Content-Type', 'text/csv; charset=UTF-8');
+        $response->headers->set('Content-Disposition', 'attachment; filename="'.$filename.'"');
+        $response->headers->set('Set-Cookie', 'fileDownload=true; path=/');
+
+        return $response;
+    }
+
+    /**
+     * Upload a CSV file and search matching records using AdminID, First Name, Last Name, and Email headers.
+     *
      * @throws \Doctrine\DBAL\Exception
      */
-    public function renderPage(): Response
+    #[Route("/reports/upload-csv", name: "reports_upload_csv", methods: ["POST"])]
+    public function uploadCsv(Request $request): RedirectResponse|Response
     {
-        $search = $this->handleSearch();
+        if (!$this->isAuthorized()) {
+            return $this->redirectToRoute('logon');
+        }
+
+        $this->logStamp($request);
+        $session = $this->request->getSession();
+        $this->user = $session->get('user');
+
+        $search = [
+            'submitted' => true,
+            'field' => 'all',
+            'fields' => self::SEARCH_FIELDS,
+            'query' => '',
+            'results' => [],
+            'details' => [],
+            'headers' => [],
+            'truncated' => false,
+            'limit' => self::SEARCH_LIMIT,
+            'isCsvUpload' => true,
+            'csvFilename' => '',
+            'csvError' => null,
+        ];
+
+        $file = $request->files->get('csv_file');
+        if (null === $file || !$file->isValid()) {
+            $search['csvError'] = 'Please choose a valid CSV file to upload.';
+            return $this->renderPage($search);
+        }
+
+        $search['csvFilename'] = $file->getClientOriginalName();
+        $handle = fopen($file->getPathname(), 'r');
+        if (false === $handle) {
+            $search['csvError'] = 'Could not read the uploaded CSV file.';
+            return $this->renderPage($search);
+        }
+
+        $rawHeaders = fgetcsv($handle, 0, ',', '"', '\\');
+        if (!is_array($rawHeaders) || empty($rawHeaders)) {
+            fclose($handle);
+            $search['csvError'] = 'The uploaded CSV file is empty.';
+            return $this->renderPage($search);
+        }
+
+        // Strip UTF-8 BOM from first header if present
+        $rawHeaders[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $rawHeaders[0]);
+
+        $colMap = [
+            'adminid' => null,
+            'first_name' => null,
+            'last_name' => null,
+            'email' => null,
+        ];
+
+        foreach ($rawHeaders as $idx => $hdr) {
+            $norm = strtolower(trim((string) preg_replace('/[\s_]+/', ' ', (string) $hdr)));
+            if (in_array($norm, ['adminid', 'admin id'], true)) {
+                $colMap['adminid'] = $idx;
+            } elseif (in_array($norm, ['first name', 'firstname'], true)) {
+                $colMap['first_name'] = $idx;
+            } elseif (in_array($norm, ['last name', 'lastname'], true)) {
+                $colMap['last_name'] = $idx;
+            } elseif (in_array($norm, ['email', 'email address'], true)) {
+                $colMap['email'] = $idx;
+            }
+        }
+
+        if (null === $colMap['adminid'] && null === $colMap['first_name'] && null === $colMap['last_name'] && null === $colMap['email']) {
+            fclose($handle);
+            $search['csvError'] = 'CSV must include at least one of the following headers: AdminID, First Name, Last Name, Email.';
+            return $this->renderPage($search);
+        }
+
+        $criteria = [
+            'adminIds' => [],
+            'emails' => [],
+            'namePairs' => [],
+            'firstNames' => [],
+            'lastNames' => [],
+        ];
+
+        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+            $adminId = null !== $colMap['adminid'] ? trim((string) ($row[$colMap['adminid']] ?? '')) : '';
+            $firstName = null !== $colMap['first_name'] ? trim((string) ($row[$colMap['first_name']] ?? '')) : '';
+            $lastName = null !== $colMap['last_name'] ? trim((string) ($row[$colMap['last_name']] ?? '')) : '';
+            $email = null !== $colMap['email'] ? trim((string) ($row[$colMap['email']] ?? '')) : '';
+
+            if ('' !== $adminId) {
+                $criteria['adminIds'][] = $adminId;
+            }
+            if ('' !== $email) {
+                $criteria['emails'][] = $email;
+            }
+            if ('' !== $firstName && '' !== $lastName) {
+                $criteria['namePairs'][] = [$firstName, $lastName];
+            } elseif ('' !== $firstName) {
+                $criteria['firstNames'][] = $firstName;
+            } elseif ('' !== $lastName) {
+                $criteria['lastNames'][] = $lastName;
+            }
+        }
+        fclose($handle);
+
+        $hasCriteria = !empty($criteria['adminIds'])
+            || !empty($criteria['emails'])
+            || !empty($criteria['namePairs'])
+            || !empty($criteria['firstNames'])
+            || !empty($criteria['lastNames']);
+
+        if (!$hasCriteria) {
+            $search['csvError'] = 'No searchable values were found in the uploaded CSV file.';
+            return $this->renderPage($search);
+        }
+
+        $session->set('csv_search_criteria', $criteria);
+
+        $rawResults = $this->dw->searchCompositeRefCertsByCsv(
+            $this->getUserKey(),
+            $criteria,
+            self::SEARCH_LIMIT + 1
+        );
+
+        if (count($rawResults) > self::SEARCH_LIMIT) {
+            $search['truncated'] = true;
+            $rawResults = array_slice($rawResults, 0, self::SEARCH_LIMIT);
+        }
+
+        [$results, $details] = $this->enrichSearchResults($rawResults);
+        $search['results'] = $results;
+        $search['details'] = $details;
+        $search['headers'] = !empty($results) ? array_keys($results[0]) : [];
+
+        return $this->renderPage($search);
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     */
+    public function renderPage(?array $searchOverride = null): Response
+    {
+        $search = $searchOverride ?? $this->handleSearch();
 
         $content = [
             'admin' => $this->user->admin,
@@ -173,6 +403,8 @@ class ReportsController extends AbstractController2
      */
     protected function handleSearch(): array
     {
+        $this->request->getSession()->remove('csv_search_criteria');
+
         $field = (string) $this->request->query->get('field', 'all');
         if (!array_key_exists($field, self::SEARCH_FIELDS)) {
             $field = 'all';
@@ -181,6 +413,7 @@ class ReportsController extends AbstractController2
         $submitted = $this->request->query->has('q');
         $query = trim((string) $this->request->query->get('q', ''));
         $results = [];
+        $details = [];
         $truncated = false;
 
         if ($submitted && '' !== $query) {
@@ -196,23 +429,7 @@ class ReportsController extends AbstractController2
                 $rawResults = array_slice($rawResults, 0, self::SEARCH_LIMIT);
             }
 
-            $extraCertsMap = $this->dw->getVolunteerExtraCertifications($rawResults);
-
-            foreach ($rawResults as $row) {
-                $adminId = trim((string) ($row['AdminID'] ?? ''));
-                $first = mb_strtolower(trim((string) ($row['First_Name'] ?? '')));
-                $last = mb_strtolower(trim((string) ($row['Last_Name'] ?? '')));
-
-                $extraCerts = [];
-                if ('' !== $adminId && isset($extraCertsMap["id:$adminId"])) {
-                    $extraCerts = $extraCertsMap["id:$adminId"];
-                } elseif ('' !== $first && '' !== $last && isset($extraCertsMap["name:$first|$last"])) {
-                    $extraCerts = $extraCertsMap["name:$first|$last"];
-                }
-
-                $results[] = $row;
-                $details[] = $this->buildRecordDetail($row, $extraCerts);
-            }
+            [$results, $details] = $this->enrichSearchResults($rawResults);
         }
 
         return [
@@ -221,11 +438,45 @@ class ReportsController extends AbstractController2
             'fields' => self::SEARCH_FIELDS,
             'query' => $query,
             'results' => $results,
-            'details' => $details ?? [],
+            'details' => $details,
             'headers' => !empty($results) ? array_keys($results[0]) : [],
             'truncated' => $truncated,
             'limit' => self::SEARCH_LIMIT,
+            'isCsvUpload' => false,
+            'csvFilename' => '',
+            'csvError' => null,
         ];
+    }
+
+    /**
+     * Enrich raw search rows with extra certifications and view-modal details.
+     *
+     * @param array[] $rawResults
+     * @return array{0: array[], 1: array[]}
+     */
+    private function enrichSearchResults(array $rawResults): array
+    {
+        $results = [];
+        $details = [];
+        $extraCertsMap = $this->dw->getVolunteerExtraCertifications($rawResults);
+
+        foreach ($rawResults as $row) {
+            $adminId = trim((string) ($row['AdminID'] ?? ''));
+            $first = mb_strtolower(trim((string) ($row['First_Name'] ?? '')));
+            $last = mb_strtolower(trim((string) ($row['Last_Name'] ?? '')));
+
+            $extraCerts = [];
+            if ('' !== $adminId && isset($extraCertsMap["id:$adminId"])) {
+                $extraCerts = $extraCertsMap["id:$adminId"];
+            } elseif ('' !== $first && '' !== $last && isset($extraCertsMap["name:$first|$last"])) {
+                $extraCerts = $extraCertsMap["name:$first|$last"];
+            }
+
+            $results[] = $row;
+            $details[] = $this->buildRecordDetail($row, $extraCerts);
+        }
+
+        return [$results, $details];
     }
 
     private function buildRecordDetail(array $row, array $extraCerts = []): array

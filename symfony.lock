@@ -85,9 +85,6 @@
             ".php-cs-fixer.dist.php"
         ]
     },
-    "friendsofphp/proxy-manager-lts": {
-        "version": "v1.0.5"
-    },
     "laminas/laminas-code": {
         "version": "4.4.3"
     },
@@ -446,9 +443,6 @@
         "version": "v5.4.0"
     },
     "symfony/property-info": {
-        "version": "v5.4.0"
-    },
-    "symfony/proxy-manager-bridge": {
         "version": "v5.4.0"
     },
     "symfony/routing": {

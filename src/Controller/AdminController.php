@@ -8,7 +8,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 
 class AdminController extends AbstractController2
 {
@@ -60,7 +60,7 @@ class AdminController extends AbstractController2
      */
     public function handler(Request $request): ?string
     {
-        $this->user = $request->get('user');
+        $this->user = $request->query->all('user');
         $this->msg[] = '';
 
         $_POST = $request->request->all();

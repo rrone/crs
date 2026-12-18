@@ -258,7 +258,9 @@ hr {
 }
 
 /* Reports Page */
-.crs-notes-card {
+.crs-notes-card,
+.crs-search-card,
+.crs-reports-card {
     border-left: 4px solid var(--crs-primary);
 }
 

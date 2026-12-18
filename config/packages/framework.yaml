@@ -19,9 +19,6 @@ framework:
     http_method_override: true
     handle_all_throwables: true
 
-    annotations:
-      enabled: false
-
     cache:
       pools:
         doctrine.result_cache_pool:

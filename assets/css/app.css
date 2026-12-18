@@ -340,6 +340,25 @@ hr {
     padding: 0.45rem 0.7rem;
 }
 
+.crct-search-table thead th:last-child,
+.crct-search-table tbody td:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    background-color: var(--crs-surface);
+    border-left: 1px solid var(--crs-border);
+    box-shadow: -2px 0 6px rgba(15, 23, 42, 0.06);
+}
+
+.crct-search-table thead th:last-child {
+    z-index: 3;
+    background-color: var(--crs-surface-muted);
+}
+
+.crct-search-table.table-striped tbody tr:nth-of-type(odd) td:last-child {
+    background-color: #f2f4f7;
+}
+
 /* Dynamic Report Content Hierarchy */
 .legend {
     font-size: 0.9375rem;

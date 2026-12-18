@@ -78,16 +78,27 @@
                         <table class="table table-sm table-striped crct-search-table">
                             <thead>
                                 <tr>
-                                    <th>Action</th>
                                     {% for header in search.headers %}
                                         <th>{{ header|replace({'_': ' '}) }}</th>
                                     {% endfor %}
+                                    <th>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for row in search.results %}
                                     {% set detail = search.details[loop.index0] %}
                                     <tr>
+                                        {% for header in search.headers %}
+                                            <td{% if 'expired' in (row[header]|default('')|lower) or (header == 'MY' and detail.isOldSeason) %} class="text-danger"{% endif %}>
+                                                {%- if header|lower == 'email' and row[header]|default('') != '' -%}
+                                                    <a href="mailto:{{ row[header] }}">{{ row[header] }}</a>
+                                                {%- elseif header|replace({'_': ' '})|lower == 'cell phone' and row[header]|default('') != '' -%}
+                                                    <a href="tel:{{ row[header]|replace({' ': '', '(': '', ')': '', '-': '', '.': ''}) }}">{{ row[header] }}</a>
+                                                {%- else -%}
+                                                    {{ row[header] }}
+                                                {%- endif -%}
+                                            </td>
+                                        {% endfor %}
                                         <td>
                                             <button type="button"
                                                     class="btn btn-primary btn-sm crs-view-btn"
@@ -97,13 +108,16 @@
                                                 View
                                             </button>
                                         </td>
-                                        {% for header in search.headers %}
-                                            <td>{{ row[header] }}</td>
-                                        {% endfor %}
                                     </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
+                    </div>
+                    <div class="mt-3 d-flex justify-content-end">
+                        <a href="{{ path('reports_export', {'field': search.field, 'q': search.query}) }}"
+                           class="btn btn-primary btn-sm">
+                            Download as Excel
+                        </a>
                     </div>
                 {% endif %}
             {% endif %}
@@ -220,6 +234,10 @@
                     $val.append($('<a>', { href: 'mailto:' + item.value }).text(item.value));
                 } else {
                     $val.text(item.value || '—');
+                }
+                if (item.isOldSeason || (typeof item.value === 'string' && item.value.toLowerCase().includes('expired'))) {
+                    $val.addClass('text-danger');
+                    $val.children().addClass('text-danger');
                 }
                 $cell.append($val);
                 $container.append($cell);

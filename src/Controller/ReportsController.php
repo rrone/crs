@@ -3,7 +3,14 @@
 namespace App\Controller;
 
 use App\Abstracts\AbstractController2;
+use App\Services\MembershipYear;
+use DateTime;
+use DateTimeImmutable;
+use DateTimeZone;
 use Exception;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
@@ -53,6 +60,91 @@ class ReportsController extends AbstractController2
         $this->user = $session->get('user');
 
         return $this->renderPage();
+    }
+
+    /**
+     * Export the current search results as an Excel (.xlsx) file.
+     *
+     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception
+     */
+    #[Route("/reports/export", name: "reports_export")]
+    public function exportSearch(Request $request): RedirectResponse|Response
+    {
+        if (!$this->isAuthorized()) {
+            return $this->redirectToRoute('logon');
+        }
+
+        $this->logStamp($request);
+        $session = $this->request->getSession();
+        $this->user = $session->get('user');
+
+        $field = (string) $request->query->get('field', 'all');
+        if (!array_key_exists($field, self::SEARCH_FIELDS)) {
+            $field = 'all';
+        }
+
+        $query = trim((string) $request->query->get('q', ''));
+        if ('' === $query) {
+            return $this->redirectToRoute('reports');
+        }
+
+        $results = $this->dw->searchCompositeRefCerts(
+            $this->getUserKey(),
+            $field,
+            $query,
+            self::SEARCH_LIMIT
+        );
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Search Results');
+
+        if (empty($results)) {
+            $sheet->setCellValue('A1', 'There were no records found for this search.');
+        } else {
+            $headers = array_keys($results[0]);
+            $headers[] = 'Health & Safety';
+            $data = [$headers];
+
+            foreach ($results as $row) {
+                $values = [];
+                foreach ($row as $value) {
+                    $values[] = $value;
+                }
+                $values[] = $this->isHealthComplete($row) ? 'COMPLETE' : '';
+                $data[] = $values;
+            }
+
+            $sheet->fromArray($data, null, 'A1');
+
+            $colCount = count($headers);
+            $lastCol = Coordinate::stringFromColumnIndex($colCount);
+            $sheet->getStyle("A1:{$lastCol}1")->getFont()->setBold(true);
+            $sheet->freezePane('A2');
+            $sheet->setSelectedCells('A2');
+
+            for ($col = 1; $col <= $colCount; ++$col) {
+                $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($col))->setAutoSize(true);
+            }
+        }
+
+        $writer = IOFactory::createWriter($spreadsheet, 'Xlsx');
+        ob_start();
+        $writer->save('php://output');
+        $xlsxContent = ob_get_clean();
+
+        $userParts = explode(' ', (string) $this->user->name);
+        $u = strtoupper(str_replace('/', '', end($userParts)));
+        $ts = (new DateTime('now', new DateTimeZone('America/Los_Angeles')))->format('Ymd_His');
+        $filename = "SearchResults.{$u}.{$ts}.xlsx";
+
+        $response = new Response($xlsxContent);
+        $response->headers->set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $response->headers->set('Content-Disposition', 'attachment; filename="'.$filename.'"');
+        $response->headers->set('Set-Cookie', 'fileDownload=true; path=/');
+
+        return $response;
     }
 
     /**
@@ -151,33 +243,21 @@ class ReportsController extends AbstractController2
 
         $dobRaw = (string) ($row['DOB'] ?? '');
         $dobDisplay = $dobRaw;
-        $isAdult = true;
         if ('' !== $dobRaw) {
             $dobObj = date_create($dobRaw);
             if (false !== $dobObj) {
-                $age = $dobObj->diff(new \DateTimeImmutable('today'))->y;
+                $age = $dobObj->diff(new DateTimeImmutable('today'))->y;
                 $dobDisplay = $dobObj->format('m/d/Y')." (Age $age)";
-                $isAdult = $age >= 18;
             }
         }
 
-        $safeHaven = (string) ($row['Safe_Haven_Date'] ?? '');
-        $concussion = (string) ($row['Concussion_Awareness_Date'] ?? '');
-        $sca = (string) ($row['Sudden_Cardiac_Arrest_Date'] ?? '');
-        $riskStatus = (string) ($row['Risk_Status'] ?? '');
-        $safeSport = (string) ($row['SafeSport_Date'] ?? '');
-
-        $healthComplete = '' !== $safeHaven
-            && '' !== $concussion
-            && '' !== $sca
-            && !in_array($riskStatus, ['Expired', 'None'], true)
-            && (!$isAdult || '' !== $safeSport);
+        $healthComplete = $this->isHealthComplete($row);
 
         $basicInfo = [
             ['label' => 'Last Name', 'value' => $lastName],
             ['label' => 'First Name', 'value' => $firstName],
             ['label' => 'Gender', 'value' => $gender],
-            ['label' => 'Season', 'value' => $season],
+            ['label' => 'Season', 'value' => $season, 'isOldSeason' => MembershipYear::isOlderThanOneYear($season)],
             ['label' => 'DOB', 'value' => $dobDisplay],
             ['label' => 'Email', 'value' => $email, 'isEmail' => '' !== $email],
             ['label' => 'Referee Grade', 'value' => $certDesc],
@@ -268,11 +348,36 @@ class ReportsController extends AbstractController2
             'fullName' => $fullName,
             'sar' => $sar,
             'season' => $season,
+            'isOldSeason' => MembershipYear::isOlderThanOneYear($season),
             'adminId' => $adminId,
             'basicInfo' => $basicInfo,
             'certifications' => $uniqueCerts,
             'credentials' => $credentials,
         ];
+    }
+
+    private function isHealthComplete(array $row): bool
+    {
+        $dobRaw = (string) ($row['DOB'] ?? '');
+        $isAdult = true;
+        if ('' !== $dobRaw) {
+            $dobObj = date_create($dobRaw);
+            if (false !== $dobObj) {
+                $isAdult = $dobObj->diff(new DateTimeImmutable('today'))->y >= 18;
+            }
+        }
+
+        $safeHaven = (string) ($row['Safe_Haven_Date'] ?? '');
+        $concussion = (string) ($row['Concussion_Awareness_Date'] ?? '');
+        $sca = (string) ($row['Sudden_Cardiac_Arrest_Date'] ?? '');
+        $riskStatus = (string) ($row['Risk_Status'] ?? '');
+        $safeSport = (string) ($row['SafeSport_Date'] ?? '');
+
+        return '' !== $safeHaven
+            && '' !== $concussion
+            && '' !== $sca
+            && !in_array($riskStatus, ['Expired', 'None'], true)
+            && (!$isAdult || '' !== $safeSport);
     }
 
     protected function getUserKey(): string
@@ -296,7 +401,7 @@ class ReportsController extends AbstractController2
 
         $u = $this->user->name;
         $html .= '<div id="reports">';
-        $html .= "<h3>Available reports for $u:</h3>\n";
+        $html .= "<h3>Available reports for $u</h3>\n";
         $html .= "<ul class=\"indent\">\n";
 
         $reports = $this->dw->getReports();

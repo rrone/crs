@@ -131,14 +131,14 @@ abstract class AbstractController2 extends AbstractController
     /**
      * @throws Exception|DateMalformedStringException
      */
-    protected function getUpdateTimestamp(): string
+    protected function getUpdateTimestamp(): DateTime
     {
         $utc = $this->dw->getUpdateTimestamp();
 
         $ts = new DateTime($utc, new DateTimeZone('UTC'));
         $ts->setTimezone(new DateTimeZone('America/Los_Angeles'));
 
-        return $ts->format('Y-m-d H:i T');
+        return $ts;
     }
 
     /**
@@ -146,12 +146,15 @@ abstract class AbstractController2 extends AbstractController
      */
     protected function getBaseContent(): array
     {
+        $updated = $this->getUpdateTimestamp();
+
         return [
             'root' => $this->generateUrl('logon'),
             'email' => $this->getParameter('sra')['email'],
             'issueTracker' => $this->getParameter('issueTracker'),
             'version' => $this->getParameter('app.version'),
-            'updated' => $this->getUpdateTimestamp(),
+            'updated' => $updated->format('Y-m-d H:i T'),
+            'updatedTimestamp' => $updated->getTimestamp(),
         ];
     }
 }

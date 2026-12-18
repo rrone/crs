@@ -1,17 +1,17 @@
 parameters:
     # Application Core
     locale: 'en'
-    app.version: '2026.05.31.00'
+    app.version: '%env(APP_VERSION)%'
 
     # Communication Settings
     sra:
-        name: 'Rick Roberts'
-        email: 'ayso1sra@gmail.com'
-        subject: 'subject=Suggestion for a CRS report'
+        name: '%env(SRA_NAME)%'
+        email: '%env(SRA_EMAIL)%'
+        subject: '%env(SRA_SUBJECT)%'
 
-    issueTracker: 'https://github.com/rrone/crs/issues'
+    issueTracker: '%env(ISSUE_TRACKER_URL)%'
 
-    settings.test: false
+    settings.test: '%env(bool:SETTINGS_TEST)%'
 
 services:
     _defaults:

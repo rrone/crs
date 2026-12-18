@@ -8,7 +8,7 @@ ayso="$HOME"/development/_websites
 dev="${ayso}"/_dev/crs
 config="${dev}"/config
 
-prod="${ayso}"/_services/crs.ayso1ref.com/crs
+prod="${ayso}"/_services/crs
 
 PHP=/opt/homebrew/etc/php/8.4/conf.d
 
@@ -36,7 +36,7 @@ mkdir "${prod}"
 echo
 
 echo ">>> Copying app to distribution..."
-cp ./.env.dist "${prod}"/.env
+cp ./.env "${prod}"/.env
 cp -f ./*.json "${prod}"
 cp -f ./*.lock "${prod}"
 cp -f ./*.md "${prod}"

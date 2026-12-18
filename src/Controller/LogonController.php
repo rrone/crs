@@ -115,7 +115,7 @@ class LogonController extends AbstractController2
         <div class="center">
 			<table>
 				<tr>
-					<td style="width: 50%"><div class="right">Report Admin: </div></td>
+					<td style="width: 50%"><div class="right">Report Admin:&nbsp;&nbsp;</div></td>
 					<td style="width: 50%"><select id="user" class="form-control left-margin" name="user">
 EOD;
 
@@ -126,7 +126,7 @@ EOD;
 				</tr>
 
 				<tr>
-					<td style="width: 50%"><div class="right">Password: </div></td>
+					<td style="width: 50%"><div class="right">Password:&nbsp;&nbsp;</div></td>
 					<td><input class="form-control" type="password" name="passwd"></td>
 				</tr>
 			</table>

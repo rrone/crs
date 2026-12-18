@@ -1,157 +1,125 @@
 {% extends "layout.html.twig" %}
 
-{% block head %}
-    <style>
-        .form-group {
-            margin: 0;
-        }
-    </style>
-{% endblock %}
+{% block head %}{% endblock %}
 
 {% block content %}
-    <div class="panel panel-default no-border">
-        <div class="panel-heading panel-masthead center border"><h1>Administrative Functions</h1></div>
+    <div class="crs-admin-page">
+        <div class="crs-page-header">
+            <h2 class="crs-page-title">Administrative Functions</h2>
+            <p class="crs-page-subtitle">Manage user accounts, reset passwords, and maintain the access log.</p>
+        </div>
 
-        {#Add User Panel#}
-        <div class="panel panel-default">
-            <!-- Form Name -->
-            <div class="panel-heading"><h2>Add User</h2></div>
-            <form class="form-horizontal" method="post" action="{{ action | raw }}">
-                <fieldset>
-
-                    <!-- Select Basic -->
-                    <p></p>
-                    <div class="form-group">
-                        <label class="col-xs-4 control-label col-xs-offset-1" for="userName">Add User
-                        </label>
-                        <div class="col-xs-6">
-                            <input id="userName" type="text" name="userName" placeholder="User Name"
-                                   class="form-control input-md">
-                            <span class="help-block"></span>
+        <div class="crs-admin-grid">
+            {# Add User #}
+            <section class="crs-card">
+                <div class="crs-card-header">
+                    <h3 class="crs-section-title">Add User</h3>
+                    <p class="crs-section-desc">Create a new assignor account with an initial password.</p>
+                </div>
+                <div class="crs-card-body">
+                    <form method="post" action="{{ action | raw }}">
+                        <div class="form-group row align-items-center">
+                            <label class="col-sm-4 col-form-label" for="userName">User Name</label>
+                            <div class="col-sm-8">
+                                <input id="userName" type="text" name="userName" placeholder="Enter user name"
+                                       class="form-control">
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- Password input-->
-                    <div class="form-group">
-                        <label class="col-xs-4 control-label col-xs-offset-1" for="newPassword">Enter New
-                            Password</label>
-                        <div class="col-xs-6">
-                            <input id="newPassword" name="newPassword" type="text" placeholder="Password"
-                                   class="form-control input-md">
-                            <span class="help-block"></span>
+                        <div class="form-group row align-items-center">
+                            <label class="col-sm-4 col-form-label" for="newPassword">New Password</label>
+                            <div class="col-sm-8">
+                                <input id="newPassword" name="newPassword" type="text" placeholder="Enter password"
+                                       class="form-control">
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- Button -->
-                    <div class="form-group">
-                        <div class="col-xs-12 text-right">
-                            <button id="btnAddUser" name="btnAddUser" class="btn btn-primary btn-sm center">Add User
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
                         {% if (messageStyleAdd != null) %}
-                            <p class="center" style={{ messageStyleAdd }}> {{ messageAdd | raw }}</p>
+                            <div class="crs-status-message" style="{{ messageStyleAdd }}">
+                                {{ messageAdd | raw }}
+                            </div>
                         {% endif %}
-                    </div>
 
-                </fieldset>
-            </form>
-        </div>
-
-        {#Update User Password#}
-        <div class="panel panel-default">
-            <!-- Form Name -->
-            <div class="panel-heading"><h2>Update User Password</h2></div>
-            <form class="form-horizontal" method="post" action="{{ action | raw }}">
-                <fieldset>
-
-                    <!-- Select Basic -->
-                    <p></p>
-                    <div class="form-group">
-                        <label class="col-xs-4 control-label col-xs-offset-1" for="selectAssignor">Select
-                            Assignor</label>
-                        <div class="col-xs-6">
-                            <select id="selectAssignor" name="selectAssignor" class="form-control">
-                                {% for user in users %}
-                                    <option>{{ user }}</option>
-                                {% endfor %}
-                            </select>
+                        <div class="crs-form-actions">
+                            <button id="btnAddUser" name="btnAddUser" class="btn btn-primary">Add User</button>
                         </div>
-                    </div>
+                    </form>
+                </div>
+            </section>
 
-                    <!-- Password input-->
-                    <div class="form-group">
-                        <label class="col-xs-4 control-label col-xs-offset-1" for="passwordInput">Enter New
-                            Password</label>
-                        <div class="col-xs-6">
-                            <input id="passwordInput" name="passwordInput" type="text" placeholder="New password"
-                                   class="form-control input-md">
-                            <span class="help-block"></span>
+            {# Update User Password #}
+            <section class="crs-card">
+                <div class="crs-card-header">
+                    <h3 class="crs-section-title">Update User Password</h3>
+                    <p class="crs-section-desc">Select an existing assignor and set a new password.</p>
+                </div>
+                <div class="crs-card-body">
+                    <form method="post" action="{{ action | raw }}">
+                        <div class="form-group row align-items-center">
+                            <label class="col-sm-4 col-form-label" for="selectAssignor">Select Assignor</label>
+                            <div class="col-sm-8">
+                                <select id="selectAssignor" name="selectAssignor" class="form-control">
+                                    {% for user in users %}
+                                        <option>{{ user }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- Button -->
-                    <div class="form-group">
-                        <div class="col-xs-12 text-right">
-                            <button id="btnUpdate" name="btnUpdate" class="btn btn-primary btn-sm center">Update
-                            </button>
+                        <div class="form-group row align-items-center">
+                            <label class="col-sm-4 col-form-label" for="passwordInput">New Password</label>
+                            <div class="col-sm-8">
+                                <input id="passwordInput" name="passwordInput" type="text" placeholder="Enter new password"
+                                       class="form-control">
+                            </div>
                         </div>
-                    </div>
 
-                    <div class="form-group">
                         {% if (messageStyleUpdate != null) %}
-                            <p class="center" style={{ messageStyleUpdate }}> {{ messageUpdate | raw }}</p>
+                            <div class="crs-status-message" style="{{ messageStyleUpdate }}">
+                                {{ messageUpdate | raw }}
+                            </div>
                         {% endif %}
-                    </div>
 
-                </fieldset>
-            </form>
-        </div>
-
-        {#Log Functions#}
-        <div class="panel panel-default">
-            <!-- Form Name -->
-            <div class="panel-heading"><h2>Log Functions</h2></div>
-
-            <!-- Action -->
-            <div class="form-group">
-                <form class="form-horizontal" method="post" action="{{ action | raw }}">
-                    <fieldset>
-                        <label class="col-xs-4 control-label col-xs-offset-1" for="logNote">Log Note</label>
-                        <div class="col-xs-7">
-                            <input style="width: 100%" id="logNote" name="logNote" type="text" placeholder="Log note"
-                                   class="form-control input-md">
+                        <div class="crs-form-actions">
+                            <button id="btnUpdate" name="btnUpdate" class="btn btn-primary">Update Password</button>
                         </div>
-                        <div class="text-right" style="margin-top: -4px;">
-                            <button id="btnLogItem" name="btnLogItem" class="btn btn-primary btn-sm ">Add to Log
-                            </button>
+                    </form>
+                </div>
+            </section>
+
+            {# Log Functions #}
+            <section class="crs-card">
+                <div class="crs-card-header">
+                    <h3 class="crs-section-title">Log Functions</h3>
+                    <p class="crs-section-desc">Record an administrative note or download the full access log.</p>
+                </div>
+                <div class="crs-card-body">
+                    <form method="post" action="{{ action | raw }}">
+                        <div class="form-group row align-items-center">
+                            <label class="col-sm-4 col-form-label" for="logNote">Log Note</label>
+                            <div class="col-sm-8">
+                                <input id="logNote" name="logNote" type="text" placeholder="Enter log note"
+                                       class="form-control">
+                            </div>
                         </div>
-                        <div class="col-xs-12 text-right">
-                            <button id="btnExportLog" name="btnExportLog" class="btn btn-primary btn-sm center">
+
+                        <div class="crs-form-actions crs-form-actions-split">
+                            <button id="btnExportLog" name="btnExportLog" class="btn btn-outline-primary">
                                 Export Access Log
                             </button>
+                            <button id="btnLogItem" name="btnLogItem" class="btn btn-primary">
+                                Add to Log
+                            </button>
                         </div>
-                    </fieldset>
-                </form>
-            </div>
+                    </form>
+                </div>
+            </section>
         </div>
 
-    </div>
-
-    <!-- Button -->
-    <div class="panel panel-default no-border">
-        <div class="form-group">
-            <form class="form-horizontal" method="post" action="{{ action | raw }}">
-                <fieldset>
-                    <label class="col-xs-4 control-label" for="butUpdate"></label>
-                    <div class="col-xs-8">
-                        <button id="btnDone" name="btnDone" class="btn btn-inverse right">Done</button>
-                    </div>
-                </fieldset>
+        <div class="crs-admin-footer">
+            <form method="post" action="{{ action | raw }}">
+                <button id="btnDone" name="btnDone" class="btn btn-secondary">Done</button>
             </form>
         </div>
     </div>
-
 {% endblock %}

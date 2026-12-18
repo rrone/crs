@@ -1,16 +1,18 @@
 {% extends "layout.html.twig" %}
 
 {% block content %}
-    <table class="table98">
-        <tr>
-            <td>
-                <p class="center"><span style="color: #FF0000">{{ message | raw }}</span></p>
-            </td>
-        </tr>
-        <tr>
-            <td>
-                {{ content | raw }}
-            </td>
-        </tr>
-    </table>
+    <div class="crs-logon-wrap">
+        <section class="crs-card crs-logon-card">
+            <div class="crs-card-header center">
+                <h2 class="crs-section-title">Sign In</h2>
+                <p class="crs-section-desc">Enter your credentials to access certification reports.</p>
+            </div>
+            <div class="crs-card-body">
+                <div class="crs-logon-message">{{ message | raw }}</div>
+                <div class="crs-logon-content">
+                    {{ content | raw }}
+                </div>
+            </div>
+        </section>
+    </div>
 {% endblock %}

@@ -12,6 +12,18 @@ use Symfony\Component\Routing\Annotation\Route;
 
 class ReportsController extends AbstractController2
 {
+    private const int SEARCH_LIMIT = 250;
+
+    private const array SEARCH_FIELDS = [
+        'all' => 'All Fields',
+        'Full_Name' => 'Full Name',
+        'First_Name' => 'First Name',
+        'Last_Name' => 'Last Name',
+        'AdminID' => 'AdminID',
+        'Email' => 'Email',
+        'CertificationDesc' => 'Certification',
+    ];
+
     /**
      * ReportsController constructor.
      *
@@ -48,10 +60,13 @@ class ReportsController extends AbstractController2
      */
     public function renderPage(): Response
     {
+        $search = $this->handleSearch();
+
         $content = [
             'admin' => $this->user->admin,
             'user' => $this->user->name,
             'notes' => $this->dw->getReportNotes(),
+            'search' => $search,
             'content' => $this->renderContent(),
             'message' => null,
         ];
@@ -59,6 +74,217 @@ class ReportsController extends AbstractController2
         $content = array_merge($content, $this->getBaseContent());
 
         return $this->render('reports.html.twig', $content);
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     */
+    protected function handleSearch(): array
+    {
+        $field = (string) $this->request->query->get('field', 'all');
+        if (!array_key_exists($field, self::SEARCH_FIELDS)) {
+            $field = 'all';
+        }
+
+        $submitted = $this->request->query->has('q');
+        $query = trim((string) $this->request->query->get('q', ''));
+        $results = [];
+        $truncated = false;
+
+        if ($submitted && '' !== $query) {
+            $rawResults = $this->dw->searchCompositeRefCerts(
+                $this->getUserKey(),
+                $field,
+                $query,
+                self::SEARCH_LIMIT + 1
+            );
+
+            if (count($rawResults) > self::SEARCH_LIMIT) {
+                $truncated = true;
+                $rawResults = array_slice($rawResults, 0, self::SEARCH_LIMIT);
+            }
+
+            $extraCertsMap = $this->dw->getVolunteerExtraCertifications($rawResults);
+
+            foreach ($rawResults as $row) {
+                $adminId = trim((string) ($row['AdminID'] ?? ''));
+                $first = mb_strtolower(trim((string) ($row['First_Name'] ?? '')));
+                $last = mb_strtolower(trim((string) ($row['Last_Name'] ?? '')));
+
+                $extraCerts = [];
+                if ('' !== $adminId && isset($extraCertsMap["id:$adminId"])) {
+                    $extraCerts = $extraCertsMap["id:$adminId"];
+                } elseif ('' !== $first && '' !== $last && isset($extraCertsMap["name:$first|$last"])) {
+                    $extraCerts = $extraCertsMap["name:$first|$last"];
+                }
+
+                $results[] = $row;
+                $details[] = $this->buildRecordDetail($row, $extraCerts);
+            }
+        }
+
+        return [
+            'submitted' => $submitted,
+            'field' => $field,
+            'fields' => self::SEARCH_FIELDS,
+            'query' => $query,
+            'results' => $results,
+            'details' => $details ?? [],
+            'headers' => !empty($results) ? array_keys($results[0]) : [],
+            'truncated' => $truncated,
+            'limit' => self::SEARCH_LIMIT,
+        ];
+    }
+
+    private function buildRecordDetail(array $row, array $extraCerts = []): array
+    {
+        $firstName = (string) ($row['First_Name'] ?? '');
+        $lastName = (string) ($row['Last_Name'] ?? '');
+        $fullName = trim($firstName.' '.$lastName);
+        $sar = (string) ($row['SAR'] ?? $row['sar'] ?? '');
+        $season = (string) ($row['MY'] ?? '');
+        $adminId = (string) ($row['AdminID'] ?? '');
+        $gender = (string) ($row['Gender'] ?? '');
+        $email = (string) ($row['Email'] ?? '');
+        $certDesc = (string) ($row['CertificationDesc'] ?? '');
+        $certDate = (string) ($row['CertificationDate'] ?? $row['Certification_Date'] ?? '');
+
+        $dobRaw = (string) ($row['DOB'] ?? '');
+        $dobDisplay = $dobRaw;
+        $isAdult = true;
+        if ('' !== $dobRaw) {
+            $dobObj = date_create($dobRaw);
+            if (false !== $dobObj) {
+                $age = $dobObj->diff(new \DateTimeImmutable('today'))->y;
+                $dobDisplay = $dobObj->format('m/d/Y')." (Age $age)";
+                $isAdult = $age >= 18;
+            }
+        }
+
+        $safeHaven = (string) ($row['Safe_Haven_Date'] ?? '');
+        $concussion = (string) ($row['Concussion_Awareness_Date'] ?? '');
+        $sca = (string) ($row['Sudden_Cardiac_Arrest_Date'] ?? '');
+        $riskStatus = (string) ($row['Risk_Status'] ?? '');
+        $safeSport = (string) ($row['SafeSport_Date'] ?? '');
+
+        $healthComplete = '' !== $safeHaven
+            && '' !== $concussion
+            && '' !== $sca
+            && !in_array($riskStatus, ['Expired', 'None'], true)
+            && (!$isAdult || '' !== $safeSport);
+
+        $basicInfo = [
+            ['label' => 'Last Name', 'value' => $lastName],
+            ['label' => 'First Name', 'value' => $firstName],
+            ['label' => 'Gender', 'value' => $gender],
+            ['label' => 'Season', 'value' => $season],
+            ['label' => 'DOB', 'value' => $dobDisplay],
+            ['label' => 'Email', 'value' => $email, 'isEmail' => '' !== $email],
+            ['label' => 'Referee Grade', 'value' => $certDesc],
+            ['label' => 'Referee Grade Obtained', 'value' => $certDate],
+            [
+                'label' => 'Health and Safety',
+                'value' => $healthComplete ? 'Complete' : 'Incomplete',
+                'isBadge' => true,
+                'badgeClass' => $healthComplete ? 'crs-badge-complete' : 'crs-badge-incomplete',
+            ],
+            ['label' => 'SAR', 'value' => $sar],
+        ];
+
+        $excludedKeys = [
+            'First_Name', 'Last_Name', 'Gender', 'MY', 'DOB', 'Email',
+            'CertificationDesc', 'CertificationDate', 'Certification_Date',
+            'SAR', 'sar', 'AdminID', 'Section', 'Area', 'Region',
+        ];
+
+        $labelOverrides = [
+            'Risk_Submit_Date' => 'Risk Submit Date',
+            'Risk_Status' => 'Risk Status',
+            'Risk_Expire_Date' => 'Risk Expiration Date',
+            'Safe_Haven_Date' => 'AYSO Safe Haven Uploaded',
+            'LiveScan_Date' => 'CA Mandated Fingerprinting Uploaded',
+            'Concussion_Awareness_Date' => 'Concussion Awareness Uploaded',
+            'SafeSport_Date' => 'SafeSport Uploaded',
+            'SafeSport_Expire_Date' => 'SafeSport Expiration Date',
+            'Sudden_Cardiac_Arrest_Date' => 'Sudden Cardiac Arrest Uploaded',
+        ];
+
+        $certifications = [];
+        $credentials = [];
+
+        foreach ($row as $key => $value) {
+            if (in_array($key, $excludedKeys, true)) {
+                continue;
+            }
+            $strVal = is_scalar($value) ? trim((string) $value) : '';
+            $label = $labelOverrides[$key] ?? str_replace('_', ' ', $key);
+
+            if (preg_match('/assessor|evaluator|instructor/i', $key) && !preg_match('/uploaded|verified/i', $key)) {
+                if ('' !== $strVal) {
+                    $certifications[] = ['label' => $label, 'value' => $strVal];
+                }
+                continue;
+            }
+
+            if (preg_match('/risk|safe_?haven|livescan|fingerprint|concussion|safesport|cardiac|verified|uploaded|date|status/i', $key)) {
+                $credentials[] = ['label' => $label, 'value' => '' !== $strVal ? $strVal : '—'];
+            }
+        }
+
+        foreach ($extraCerts as $cert) {
+            $certifications[] = $cert;
+        }
+
+        // Sort certifications alphabetically by label and deduplicate exact matches
+        $seenCerts = [];
+        $uniqueCerts = [];
+        foreach ($certifications as $cert) {
+            $key = mb_strtolower($cert['label']);
+            if (!isset($seenCerts[$key])) {
+                $seenCerts[$key] = true;
+                $uniqueCerts[] = $cert;
+            }
+        }
+        // Order certifications: Assessor (1), Instructor (2), Instructor Evaluator (3), other (4)
+        $certRank = static function (string $label): int {
+            if (false !== stripos($label, 'assessor')) {
+                return 1;
+            }
+            if (false !== stripos($label, 'evaluator')) {
+                return 3;
+            }
+            if (false !== stripos($label, 'instructor')) {
+                return 2;
+            }
+            return 4;
+        };
+
+        usort($uniqueCerts, static function (array $a, array $b) use ($certRank): int {
+            $rankDiff = $certRank($a['label']) <=> $certRank($b['label']);
+            return 0 !== $rankDiff ? $rankDiff : strcasecmp($a['label'], $b['label']);
+        });
+
+        return [
+            'fullName' => $fullName,
+            'sar' => $sar,
+            'season' => $season,
+            'adminId' => $adminId,
+            'basicInfo' => $basicInfo,
+            'certifications' => $uniqueCerts,
+            'credentials' => $credentials,
+        ];
+    }
+
+    protected function getUserKey(): string
+    {
+        if ($this->user->admin) {
+            return '%%';
+        }
+
+        $parts = explode(' ', $this->user->name);
+        $userKey = end($parts);
+
+        return '10' == $userKey ? '1' : $userKey;
     }
 
     /**

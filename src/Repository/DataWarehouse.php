@@ -26,6 +26,26 @@ class DataWarehouse
     const int BIGINT = 9223372036854775807;
 
     /**
+     * Name columns to convert to proper case when returned from database queries.
+     */
+    private const array NAME_COLUMNS = [
+        'First_Name',
+        'Last_Name',
+        'First Name',
+        'Last Name',
+        'FirstName',
+        'LastName',
+    ];
+
+    /**
+     * Email columns to convert to lowercase when returned from database queries.
+     */
+    private const array EMAIL_COLUMNS = [
+        'Email',
+        'email',
+    ];
+
+    /**
      * DataWarehouse constructor.
      * @param Connection $connection
      * @throws Exception
@@ -50,6 +70,45 @@ class DataWarehouse
     private function getZero($elem): ?object
     {
         return isset($elem[0]) ? (object)$elem[0] : null;
+    }
+
+    /**
+     * Convert First_Name / Last_Name fields (and variants) to proper case, email fields to lowercase,
+     * and mark LiveScan_Date / SafeSport_Date as "Not Required - Youth" for anyone under 18 using DOB.
+     *
+     * @param array[] $rows
+     * @return array[]
+     */
+    private function properCaseNames(array $rows): array
+    {
+        $today = new \DateTimeImmutable('today');
+
+        foreach ($rows as &$row) {
+            foreach (self::NAME_COLUMNS as $col) {
+                if (isset($row[$col]) && is_string($row[$col])) {
+                    $row[$col] = ucwords(strtolower($row[$col]), " -'");
+                }
+            }
+            foreach (self::EMAIL_COLUMNS as $col) {
+                if (isset($row[$col]) && is_string($row[$col])) {
+                    $row[$col] = strtolower($row[$col]);
+                }
+            }
+            if (!empty($row['DOB']) && is_string($row['DOB'])) {
+                $dob = date_create($row['DOB']);
+                if (false !== $dob && $dob->diff($today)->y < 18) {
+                    if (array_key_exists('LiveScan_Date', $row)) {
+                        $row['LiveScan_Date'] = 'Not Required - Youth';
+                    }
+                    if (array_key_exists('SafeSport_Date', $row)) {
+                        $row['SafeSport_Date'] = 'Not Required - Youth';
+                    }
+                }
+            }
+        }
+        unset($row);
+
+        return $rows;
     }
 
     //User fetchAllAssociative functions
@@ -158,14 +217,14 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT * FROM crs_rpt_ra
             WHERE `sar` LIKE '%$userKey%' AND `MY` >= '$MY'
             ORDER BY `Section`, `Area`, ABS(`Region`), FIELD(`CertificationDesc`, 'National Referee Assessor', 'Referee Assessor', '') , `Last_Name` , `First_Name`
             LIMIT $limit
         "
-        );
+        ));
     }
 
     /**
@@ -176,14 +235,14 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ra
             WHERE `CertificationDesc` = 'National Referee Assessor' AND `MY` >= '$MY'
             ORDER BY `Section`, `Area`, ABS(`Region`), `Last_Name` , `First_Name`
         "
-        );
+        ));
     }
 
     /**
@@ -196,7 +255,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ri
@@ -207,7 +266,7 @@ class DataWarehouse
                 `Last_Name` , `First_Name` , `AdminID`
             LIMIT $limit
         "
-        );
+        ));
     }
 
     /**
@@ -219,7 +278,7 @@ class DataWarehouse
     public function getRefInstructorEvaluators(string $userKey = '', int $limit = self::BIGINT): array
     {
         $MY = CurrentMY;
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_rie
@@ -230,7 +289,7 @@ class DataWarehouse
                 `Last_Name` , `First_Name`
             LIMIT $limit
         "
-        );
+        ));
     }
 
     /**
@@ -243,7 +302,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ref_upgrades
@@ -254,7 +313,7 @@ class DataWarehouse
             'Regional Referee Instructor Course', '') , `Last_Name` , `TrainingDate`
             LIMIT $limit
             "
-        );
+        ));
     }
 
     /**
@@ -265,7 +324,7 @@ class DataWarehouse
      */
     public function getUnregisteredRefs(string $userKey = '', int $limit = self::BIGINT): array
     {
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_unregistered_refs
@@ -277,7 +336,7 @@ class DataWarehouse
                     '8U Official & Safe Haven Referee', '') , `Last Name` , `First Name` , `AYSOID`
             LIMIT $limit
             "
-        );
+        ));
     }
 
     /**
@@ -290,7 +349,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        $results = $this->conn->fetchAllAssociative(
+        $results = $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ref_certs
@@ -300,7 +359,7 @@ class DataWarehouse
             ORDER BY `Section` , `Area` , ABS(`Region`) , `Last_Name` , `First_Name` , `AdminID`
             LIMIT $limit
         "
-        );
+        ));
 
         foreach ($results as &$result) {
             unset($result['Safe_Haven_Date']);
@@ -324,7 +383,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ref_certs
@@ -334,7 +393,7 @@ class DataWarehouse
             ORDER BY `Section`, `Area` , ABS(`Region`) , `Last_Name` , `First_Name` , `AdminID`
             LIMIT $limit
         "
-        );
+        ));
     }
 
     /**
@@ -347,7 +406,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ref_certs
@@ -359,7 +418,104 @@ class DataWarehouse
                 '8U Official & Safe Haven Referee', '') , `Last_Name` , `First_Name` , `AdminID`
             LIMIT $limit
             "
-        );
+        ));
+    }
+
+    /**
+     * Search the Composite Referee Certification & Training report by field or across all supported fields.
+     *
+     * @param string $userKey
+     * @param string $field
+     * @param string $query
+     * @param int $limit
+     * @return array[]
+     * @throws Doctrine\DBAL\Exception
+     */
+    public function searchCompositeRefCerts(
+        string $userKey,
+        string $field,
+        string $query,
+        int $limit = 250
+    ): array {
+        $query = trim($query);
+        if ('' === $query) {
+            return [];
+        }
+
+        $allowedFields = [
+            'First_Name' => 'First_Name',
+            'Last_Name' => 'Last_Name',
+            'AdminID' => 'AdminID',
+            'Email' => 'Email',
+            'CertificationDesc' => 'CertificationDesc',
+        ];
+
+        $likeQuery = '%'.$query.'%';
+        $likeUserKey = '%'.$userKey.'%';
+        $MY = CurrentMY;
+        $safeLimit = max(1, min($limit, 500));
+
+        $params = [
+            'userKey' => $likeUserKey,
+            'my' => $MY,
+        ];
+
+        $buildFullNameClause = static function (string $input, array &$params): string {
+            $normalized = trim((string) preg_replace('/[\s,&]+/', ' ', $input));
+            $tokens = array_values(array_filter(explode(' ', $normalized), static fn (string $t): bool => '' !== $t));
+            if (empty($tokens)) {
+                return '1 = 0';
+            }
+
+            $parts = [];
+            foreach ($tokens as $index => $token) {
+                $paramName = 'nameTok'.$index;
+                $params[$paramName] = '%'.mb_strtolower($token).'%';
+                $parts[] = "(LOWER(`First_Name`) LIKE :$paramName OR LOWER(`Last_Name`) LIKE :$paramName)";
+            }
+
+            return '('.implode(' AND ', $parts).')';
+        };
+
+        $normalizedTokens = array_values(array_filter(
+            explode(' ', trim((string) preg_replace('/[\s,&]+/', ' ', $query))),
+            static fn (string $t): bool => '' !== $t
+        ));
+        $isMultiTokenName = in_array($field, ['First_Name', 'Last_Name'], true) && count($normalizedTokens) > 1;
+        $likeQueryLower = '%'.mb_strtolower($query).'%';
+
+        if ('Full_Name' === $field || $isMultiTokenName) {
+            $searchClause = $buildFullNameClause($query, $params);
+        } elseif (isset($allowedFields[$field])) {
+            $column = $allowedFields[$field];
+            $params['query'] = $likeQueryLower;
+            $searchClause = "LOWER(`$column`) LIKE :query";
+        } else {
+            $params['query'] = $likeQueryLower;
+            $fullNameClause = $buildFullNameClause($query, $params);
+            $searchClause = "(LOWER(`First_Name`) LIKE :query
+                OR LOWER(`Last_Name`) LIKE :query
+                OR LOWER(`AdminID`) LIKE :query
+                OR LOWER(`Email`) LIKE :query
+                OR LOWER(`CertificationDesc`) LIKE :query
+                OR $fullNameClause)";
+        }
+
+        $sql = "
+            SELECT *
+            FROM crs_rpt_ref_certs
+            WHERE `sar` LIKE :userKey
+                AND `MY` >= :my
+                AND $searchClause
+            ORDER BY `Section`, `Area`, ABS(`Region`),
+                FIELD(`CertificationDesc`, 'National Referee','National 2 Referee', 'Advanced Referee',
+                'Intermediate Referee', 'Regional Referee', 'Regional Referee & Safe Haven Referee',
+                'Assistant Referee', 'Assistant Referee & Safe Haven Referee', '8U Official',
+                '8U Official & Safe Haven Referee', ''), `Last_Name`, `First_Name`, `AdminID`
+            LIMIT $safeLimit
+        ";
+
+        return $this->properCaseNames($this->conn->fetchAllAssociative($sql, $params));
     }
 
     /**
@@ -463,7 +619,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        $results = $this->conn->fetchAllAssociative(
+        $results = $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ref_certs
@@ -473,7 +629,7 @@ class DataWarehouse
             ORDER BY `Section`, `Area` , ABS(`Region`) , `Last_Name` , `First_Name`
             LIMIT $limit
         "
-        );
+        ));
 
         foreach ($results as &$result) {
             unset($result['Safe_Haven_Date']);
@@ -498,7 +654,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        $results = $this->conn->fetchAllAssociative(
+        $results = $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ref_certs
@@ -506,7 +662,7 @@ class DataWarehouse
             ORDER BY `Section`, `Area` , ABS(`Region`) , `Last_Name` , `First_Name`
             LIMIT $limit
         "
-        );
+        ));
 
         foreach ($results as &$result) {
             unset($result['Safe_Haven_Date']);
@@ -531,7 +687,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        $results = $this->conn->fetchAllAssociative(
+        $results = $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_rssx
@@ -540,7 +696,7 @@ class DataWarehouse
             ORDER BY `Section`, `Area`, ABS(`Region`), `Last_Name`, `First_Name`
             LIMIT $limit
         "
-        );
+        ));
 
         foreach ($results as &$result) {
             unset($result['Cell_Phone']);
@@ -567,7 +723,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        $results = $this->conn->fetchAllAssociative(
+        $results = $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ref_certs
@@ -577,7 +733,7 @@ class DataWarehouse
             ORDER BY `Section`, `Area` , ABS(`Region`) , `Last_Name` , `First_Name`
             LIMIT $limit
         "
-        );
+        ));
 
         foreach ($results as &$result) {
             unset($result['Safe_Haven_Date']);
@@ -601,7 +757,7 @@ class DataWarehouse
      */
     public function getRefsNewCerts(string $userKey, int $limit = self::BIGINT): array
     {
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
        SELECT DISTINCT
                 `Section`, `Area`, `Region`, `First_Name` AS 'FirstName', `Last_Name` AS 'LastName', `Gender`, `Email`, `Address`, `City`, `State`, `PostalCode`, `CertificationDesc`, `CertificationDate`
@@ -613,7 +769,7 @@ class DataWarehouse
             ORDER BY CAST(`Section` AS UNSIGNED), `Area`, `Region`, FIELD(`CertificationDesc`,'National Referee' , 'Advanced Referee', 'Intermediate Referee'), `LastName`
             LIMIT $limit
             "
-        );
+        ));
 
     }
 
@@ -627,7 +783,7 @@ class DataWarehouse
     {
         $MY = CurrentMY;
 
-        $results = $this->conn->fetchAllAssociative(
+        $results = $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT *
             FROM crs_rpt_ref_certs
@@ -635,7 +791,7 @@ class DataWarehouse
             ORDER BY `Section`, `Area` , ABS(`Region`) , `Last_Name` , `First_Name`
             LIMIT $limit
         "
-        );
+        ));
 
         foreach ($results as &$result) {
             unset($result['Cell_Phone']);
@@ -658,7 +814,7 @@ class DataWarehouse
      */
     public function getRefAssessorsReport(): array
     {
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT `SAR`,`CertificationDesc`,`First_Name`,`Last_Name`,`City`,`State`,`Email`
             FROM crs_rpt_ra
@@ -666,7 +822,7 @@ class DataWarehouse
             ORDER BY FIELD(`CertificationDesc`, 'National Referee Assessor', 'Referee Assessor', ''),
                      `SAR`, `Last_Name` , `First_Name`
         "
-        );
+        ));
     }
 
     /**
@@ -675,7 +831,7 @@ class DataWarehouse
      */
     public function getRefInstructorsReport(): array
     {
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT `SAR`,`CertificationDesc`,`First_Name`,`Last_Name`,`City`,`State`,`Email`
             FROM crs_rpt_ri
@@ -684,7 +840,7 @@ class DataWarehouse
             'Advanced Referee Instructor', 'Intermediate Referee Instructor', 'Regional Referee Instructor'),
                 `Last_Name` , `First_Name`
         "
-        );
+        ));
     }
 
     /**
@@ -693,14 +849,14 @@ class DataWarehouse
      */
     public function getRefInstructorEvaluatorsReport(): array
     {
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT `SAR`,`InstructorDesc`,`First_Name`,`Last_Name`,`City`,`State`,`Email`
             FROM crs_rpt_rie
             WHERE `InstructorDesc` IN ('National Referee Instructor', 'Advanced Referee Instructor') AND
                   `Current` <> ''
         "
-        );
+        ));
     }
 
 
@@ -710,14 +866,168 @@ class DataWarehouse
      */
     public function getRefNationalAssessorsReport(): array
     {
-        return $this->conn->fetchAllAssociative(
+        return $this->properCaseNames($this->conn->fetchAllAssociative(
             "
             SELECT `SAR`,`CertificationDesc`,`First_Name`,`Last_Name`,`City`,`State`,`Email`
             FROM crs_rpt_ra
             WHERE `CertificationDesc` = 'National Referee Assessor' AND `Current` <> ''
             ORDER BY `Section`, `Area`, ABS(`Region`), `Last_Name` , `First_Name`
         "
-        );
+        ));
+    }
+
+    /**
+     * Batch-fetch additional Instructor, Instructor Evaluator, and Assessor certifications
+     * from crs_rpt_ri, crs_rpt_rie, and crs_rpt_ra for the given search result rows.
+     *
+     * @param array[] $rows
+     * @return array<string, array<int, array{label: string, value: string}>>
+     */
+    public function getVolunteerExtraCertifications(array $rows): array
+    {
+        if (empty($rows)) {
+            return [];
+        }
+
+        $adminIds = [];
+        $nameKeys = [];
+        $firstNames = [];
+        $lastNames = [];
+
+        foreach ($rows as $row) {
+            $adminId = trim((string) ($row['AdminID'] ?? ''));
+            if ('' !== $adminId) {
+                $adminIds[$adminId] = $adminId;
+            }
+            $first = mb_strtolower(trim((string) ($row['First_Name'] ?? '')));
+            $last = mb_strtolower(trim((string) ($row['Last_Name'] ?? '')));
+            if ('' !== $first && '' !== $last) {
+                $nameKeys["$first|$last"] = true;
+                $firstNames[$first] = $first;
+                $lastNames[$last] = $last;
+            }
+        }
+
+        $tables = [
+            'crs_rpt_ri' => [
+                'labelCol' => 'CertificationDesc',
+                'defaultLabel' => 'Referee Instructor',
+            ],
+            'crs_rpt_rie' => [
+                'labelCol' => 'InstructorDesc',
+                'defaultLabel' => 'Referee Instructor Evaluator',
+            ],
+            'crs_rpt_ra' => [
+                'labelCol' => 'CertificationDesc',
+                'defaultLabel' => 'Referee Assessor',
+            ],
+        ];
+
+        $dateCols = ['CertificationDate', 'Certification_Date', 'CertDate', 'Cert_Date', 'Date', 'AwardDate', 'TrainingDate'];
+        $map = [];
+
+        $addCert = static function (array &$bucket, string $label, string $value): void {
+            if ('' === $label) {
+                return;
+            }
+            if (!isset($bucket[$label]) || ('Certified' === $bucket[$label] && 'Certified' !== $value)) {
+                $bucket[$label] = $value;
+            }
+        };
+
+        $extractValue = static function (array $rec) use ($dateCols): string {
+            foreach ($dateCols as $col) {
+                if (isset($rec[$col]) && is_scalar($rec[$col])) {
+                    $val = trim((string) $rec[$col]);
+                    if ('' !== $val) {
+                        return $val;
+                    }
+                }
+            }
+            foreach ($rec as $col => $raw) {
+                if (is_scalar($raw) && preg_match('/date/i', (string) $col)) {
+                    $val = trim((string) $raw);
+                    if ('' !== $val) {
+                        return $val;
+                    }
+                }
+            }
+            return 'Certified';
+        };
+
+        $MY = CurrentMY;
+
+        foreach ($tables as $table => $cfg) {
+            $fetched = [];
+
+            // Prefer matching by AdminID when the table supports it
+            if (!empty($adminIds)) {
+                try {
+                    $placeholders = implode(', ', array_fill(0, count($adminIds), '?'));
+                    $sql = "SELECT * FROM `$table` WHERE `AdminID` IN ($placeholders) AND `MY` >= ?";
+                    $fetched = $this->conn->fetchAllAssociative($sql, array_merge(array_values($adminIds), [$MY]));
+                } catch (\Throwable) {
+                    $fetched = [];
+                }
+            }
+
+            // Fall back to First_Name / Last_Name matching when AdminID isn't available or returned nothing
+            if (empty($fetched) && !empty($firstNames) && !empty($lastNames)) {
+                try {
+                    $firstPlaceholders = implode(', ', array_fill(0, count($firstNames), '?'));
+                    $lastPlaceholders = implode(', ', array_fill(0, count($lastNames), '?'));
+                    $sql = "SELECT * FROM `$table`
+                            WHERE LOWER(`First_Name`) IN ($firstPlaceholders)
+                              AND LOWER(`Last_Name`) IN ($lastPlaceholders)
+                              AND `MY` >= ?";
+                    $fetched = $this->conn->fetchAllAssociative(
+                        $sql,
+                        array_merge(array_values($firstNames), array_values($lastNames), [$MY])
+                    );
+                } catch (\Throwable) {
+                    $fetched = [];
+                }
+            }
+
+            foreach ($fetched as $rec) {
+                $recAdminId = trim((string) ($rec['AdminID'] ?? ''));
+                $recFirst = mb_strtolower(trim((string) ($rec['First_Name'] ?? '')));
+                $recLast = mb_strtolower(trim((string) ($rec['Last_Name'] ?? '')));
+                $recNameKey = ('' !== $recFirst && '' !== $recLast) ? "$recFirst|$recLast" : '';
+
+                if ('' !== $recAdminId && isset($adminIds[$recAdminId])) {
+                    $lookupKey = "id:$recAdminId";
+                } elseif ('' !== $recNameKey && isset($nameKeys[$recNameKey])) {
+                    $lookupKey = "name:$recNameKey";
+                } else {
+                    continue;
+                }
+
+                $label = trim((string) ($rec[$cfg['labelCol']] ?? ''));
+                if ('' === $label) {
+                    $label = $cfg['defaultLabel'];
+                } elseif ('crs_rpt_rie' === $table && false === stripos($label, 'evaluator')) {
+                    $label = 'Referee Instructor Evaluator ('.$label.')';
+                }
+
+                $value = $extractValue($rec);
+                if (!isset($map[$lookupKey])) {
+                    $map[$lookupKey] = [];
+                }
+                $addCert($map[$lookupKey], $label, $value);
+            }
+        }
+
+        $result = [];
+        foreach ($map as $key => $certs) {
+            $items = [];
+            foreach ($certs as $label => $value) {
+                $items[] = ['label' => $label, 'value' => $value];
+            }
+            $result[$key] = $items;
+        }
+
+        return $result;
     }
 
 }

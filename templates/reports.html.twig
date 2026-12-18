@@ -2,26 +2,119 @@
 
 {% block head %}{% endblock %}
 
-{% block style %} {% endblock %}
+{% block style %}{% endblock %}
 
 {% block user %}
-<div class="clear-fix right">
-    <b>User:</b> {{ user | raw }}
-    <br/>
-</div>
+    <div class="crs-meta-item">
+        <span class="crs-meta-label">User</span>
+        <span class="crs-meta-value">{{ user | raw }}</span>
+    </div>
 {% endblock %}
 
 {% block content %}
-    <div class="legend">
-        <h3>Notes on these reports:</h3>
-        <ol>
-            {% for key, value in notes %}
-                <li>{{ value.text | raw }}</li>
-            {% endfor %}
-        </ol>
-        <hr>
-        {{ content | raw }}
-    </div>
+    {% if notes %}
+        <section class="crs-card crs-notes-card" aria-labelledby="notes-heading">
+            <div class="crs-card-header d-flex justify-content-between align-items-center flex-wrap" style="gap: 0.75rem;">
+                <h2 id="notes-heading" class="crs-section-title">Notes on these reports</h2>
+                <button type="button"
+                        class="btn btn-primary btn-sm"
+                        data-toggle="modal"
+                        data-target="#volunteerLookupHelpModal">
+                    Help
+                </button>
+            </div>
+            <div class="crs-card-body">
+                <ol class="crs-notes-list">
+                    {% for key, value in notes %}
+                        <li>{{ value.text | raw }}</li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="crs-card crs-search-card" id="crct-search" aria-labelledby="crct-search-heading">
+        <div class="crs-card-header">
+            <h2 id="crct-search-heading" class="crs-section-title">Search Individual Referee Certifications and Health & Safety Training</h2>
+            <p class="crs-section-desc">Search by Full Name, First Name, Last Name, AdminID, Email, or Certification</p>
+        </div>
+        <div class="crs-card-body">
+            <form method="get" action="{{ path('reports') }}" class="crct-search-form">
+                <label for="crct-search-field" class="sr-only">Search field</label>
+                <select id="crct-search-field" name="field" class="form-control crct-search-select">
+                    {% for value, label in search.fields %}
+                        <option value="{{ value }}"{% if search.field == value %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+
+                <label for="crct-search-query" class="sr-only">Search term</label>
+                <input id="crct-search-query"
+                       name="q"
+                       type="text"
+                       value="{{ search.query }}"
+                       placeholder="Enter search term..."
+                       class="form-control crct-search-input">
+
+                <button type="submit" class="btn btn-primary">Search</button>
+                {% if search.submitted %}
+                    <a href="{{ path('reports') }}" class="btn btn-secondary">Clear</a>
+                {% endif %}
+            </form>
+
+            {% if search.submitted %}
+                {% if search.query == '' %}
+                    <p class="crct-search-status">Please enter a search term.</p>
+                {% elseif search.results is empty %}
+                    <p class="crct-search-status">No matching records found for "{{ search.query }}".</p>
+                {% else %}
+                    <p class="crct-search-status">
+                        {% if search.truncated %}
+                            Showing first {{ search.limit }} matching records for "{{ search.query }}". Refine your search to narrow results.
+                        {% else %}
+                            Found {{ search.results|length }} matching record{% if search.results|length != 1 %}s{% endif %} for "{{ search.query }}".
+                        {% endif %}
+                    </p>
+                    <div class="table-responsive crct-search-table-wrap">
+                        <table class="table table-sm table-striped crct-search-table">
+                            <thead>
+                                <tr>
+                                    <th>Action</th>
+                                    {% for header in search.headers %}
+                                        <th>{{ header|replace({'_': ' '}) }}</th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in search.results %}
+                                    {% set detail = search.details[loop.index0] %}
+                                    <tr>
+                                        <td>
+                                            <button type="button"
+                                                    class="btn btn-primary btn-sm crs-view-btn"
+                                                    data-toggle="modal"
+                                                    data-target="#recordDetailModal"
+                                                    data-record="{{ detail|json_encode|e('html_attr') }}">
+                                                View
+                                            </button>
+                                        </td>
+                                        {% for header in search.headers %}
+                                            <td>{{ row[header] }}</td>
+                                        {% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% endif %}
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="crs-card crs-reports-card" aria-label="Available reports">
+        <div class="crs-card-body legend crs-reports-content">
+            {{ content | raw }}
+        </div>
+    </section>
 
     <div id="preparing-file-modal" title="Preparing report..." style="display: none;">
         We are preparing your report, please wait...
@@ -31,7 +124,130 @@
         There was a problem generating your report, please try again.
     </div>
 
+    <div class="modal fade" id="recordDetailModal" tabindex="-1" role="dialog" aria-labelledby="recordDetailModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl" role="document">
+            <div class="modal-content crs-detail-modal">
+                <div class="crs-detail-header">
+                    <div>
+                        <h3 class="crs-detail-name" id="recordDetailModalLabel"></h3>
+                        <div class="crs-detail-subtitle" id="recordDetailSubtitle"></div>
+                    </div>
+                    <div class="crs-detail-header-right">
+                        <span class="crs-detail-admin-id" id="recordDetailAdminId"></span>
+                        <button type="button" class="close ml-3" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="crs-detail-body">
+                    <div class="crs-detail-section">
+                        <div class="crs-detail-section-header">Basic Information</div>
+                        <div class="crs-detail-grid" id="recordDetailBasic"></div>
+                    </div>
+
+                    <div class="crs-detail-section">
+                        <div class="crs-detail-section-header">Assessor / Instructor / Instructor Evaluator Certifications</div>
+                        <div class="crs-detail-grid" id="recordDetailCerts"></div>
+                    </div>
+
+                    <div class="crs-detail-section">
+                        <div class="crs-detail-section-header">Health & Safety Credential and Verification Dates</div>
+                        <div class="crs-detail-grid" id="recordDetailCredentials"></div>
+                    </div>
+                </div>
+
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-primary btn-sm" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="volunteerLookupHelpModal" tabindex="-1" role="dialog" aria-labelledby="volunteerLookupHelpModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="volunteerLookupHelpModalLabel">Volunteer Lookup Help</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <h6 class="font-weight-bold">Searching for a Volunteer</h6>
+                    <p>Search by first name, last name, full name, email address, or Admin ID. Full-name searches work in either order.</p>
+
+                    <h6 class="font-weight-bold">Viewing a Record</h6>
+                    <p>Search results always appear in a list. Click View beside the correct volunteer to open the complete record.</p>
+
+                    <h6 class="font-weight-bold">Section Access</h6>
+                    <p>The records displayed are limited by your assigned section and area. Users with All Sections access can choose a section from the dropdown.</p>
+
+{#                    <h6 class="font-weight-bold">Editing a Record</h6>#}
+{#                    <p>Administrators can click Edit Record from the volunteer details page to update that volunteer directly.</p>#}
+
+                    <h6 class="font-weight-bold">Available Reports</h6>
+                    <p class="mb-0">Use Reports to export referee certification and Health &amp; Safety reports. Reports can be filtered by section, area, certification, and other available criteria. The report pages are also where administrators can export results for review, follow-up, or sharing with Area and Regional Referee Administrators.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
 {% endblock %}
 
 {% block script %}
+<script>
+    (function ($) {
+        function renderGrid($container, items, emptyText) {
+            $container.empty();
+            if (!items || !items.length) {
+                $container.append(
+                    $('<div>', { class: 'crs-detail-empty' }).text(emptyText)
+                );
+                return;
+            }
+
+            items.forEach(function (item) {
+                var $cell = $('<div>', { class: 'crs-detail-cell' });
+                $cell.append($('<div>', { class: 'crs-detail-label' }).text(item.label || ''));
+
+                var $val = $('<div>', { class: 'crs-detail-value' });
+                if (item.isBadge) {
+                    $val.append($('<span>', { class: 'crs-detail-badge ' + (item.badgeClass || '') }).text(item.value || ''));
+                } else if (item.isEmail && item.value) {
+                    $val.append($('<a>', { href: 'mailto:' + item.value }).text(item.value));
+                } else {
+                    $val.text(item.value || '—');
+                }
+                $cell.append($val);
+                $container.append($cell);
+            });
+        }
+
+        $('#recordDetailModal').on('show.bs.modal', function (event) {
+            var $button = $(event.relatedTarget);
+            var record = $button.data('record');
+            if (!record) {
+                return;
+            }
+
+            $('#recordDetailModalLabel').text(record.fullName || 'Volunteer Record');
+            var subtitleParts = [];
+            if (record.sar) {
+                subtitleParts.push('S/A/R: ' + record.sar);
+            }
+            if (record.season) {
+                subtitleParts.push('Season: ' + record.season);
+            }
+            $('#recordDetailSubtitle').text(subtitleParts.join('  |  '));
+            $('#recordDetailAdminId').text(record.adminId ? 'Admin ID: ' + record.adminId : '');
+
+            renderGrid($('#recordDetailBasic'), record.basicInfo, 'No basic information available.');
+            renderGrid($('#recordDetailCerts'), record.certifications, 'No additional instructor or assessor certifications on record.');
+            renderGrid($('#recordDetailCredentials'), record.credentials, 'No credential or verification dates on record.');
+        });
+    })(jQuery);
+</script>
 {% endblock %}

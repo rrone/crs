@@ -2,20 +2,22 @@
 
 {% block head %}{% endblock %}
 
-{% block style %} {% endblock %}
+{% block style %}{% endblock %}
 
-{% block user %}
-{% endblock %}
+{% block user %}{% endblock %}
 
 {% block content %}
-    <div style="text-align:center" class="legend">
-        <h3>
-            Due to the transition of AYSO systems to different platforms, volunteer data is temporarily unavailable.
-        </h3>
-        <h3>
-            Please check back in November 2021 for updates.
-        </h3>
-    </div>
+    <section class="crs-card crs-empty-state">
+        <div class="crs-card-body center">
+            <h2 class="crs-empty-title">Volunteer data is temporarily unavailable</h2>
+            <p class="crs-empty-text">
+                Due to the transition of AYSO systems to different platforms, volunteer data is temporarily unavailable.
+            </p>
+            <p class="crs-empty-text mb-0">
+                Please check back in November 2021 for updates.
+            </p>
+        </div>
+    </section>
 
     <div id="preparing-file-modal" title="Preparing report..." style="display: none;">
         We are preparing your report, please wait...
@@ -24,8 +26,6 @@
     <div id="error-modal" title="Error" style="display: none;">
         There was a problem generating your report, please try again.
     </div>
-
 {% endblock %}
 
-{% block script %}
-{% endblock %}
+{% block script %}{% endblock %}

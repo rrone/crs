@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="">
+<html lang="en">
 <head>
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <title>S1: {% block title %}Certification Reporting System{% endblock %}</title>
 
     {% block head %}{% endblock %}
@@ -11,67 +12,54 @@
           href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css"
           integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T"
           crossorigin="anonymous">
-    {{ encore_entry_link_tags('app') }}
-    <link rel='apple-touch-icon-precomposed' href="{{ url('logon') }}build/s1logo_crs.png"/>
+    <link rel="stylesheet" href="{{ url('logon') }}build/app.css?v=20261217-8">
+    <link rel="apple-touch-icon-precomposed" href="{{ url('logon') }}build/s1logo_crs.png"/>
     <style>
         {% block style %}{% endblock %}
     </style>
 </head>
 
-<body>
-<div class="banner">
-    {{ env_banner | raw }}
-</div>
+<body class="crs-body">
+<div class="banner">{{ env_banner | raw }}</div>
 
-<div class="right">
-    <b>Last Refresh:</b> {{ updated | raw }}
-</div>
-
-{% block user %}{% endblock %}
-
-<br/>
-<div class="clear-fix center">
-    <h1>Section 1: Certification Reporting System</h1>
-</div>
-
-<div class="maincontent">
-    {% block layout %}{% endblock %}
-
-    <!-- footer -->
-    <div class="footer clear-fix">
-        <div class="center">
-            <p>Questions? Contact the <a href="mailto:{{ email }}" target="_blank">Section 1 Referee Administrator.</a>
-            </p>
-            {% if ( admin ) %}
-                <p>Find an issue with the Certification Reporting System? Log it in the <a href="{{ issueTracker }}"
-                                                                                           target="_blank">issue
-                        tracker</a><a
-                        href="{{ admin }}">.</a></p>
-            {% else %}
-                <p>Find an issue with the Certification Reporting System? Log it in the <a href="{{ issueTracker }}"
-                                                                                           target="_blank">issue
-                        tracker.</a></p>
-            {% endif %}
-            <p>Version {{ version }}</p>
+<header class="crs-header">
+    <div class="crs-container crs-header-inner">
+        <div class="crs-brand">
+            <img src="{{ url('logon') }}build/ayso_logo.jpg" alt="AYSO logo" class="crs-logo">
+            <h1 class="crs-title">Section 1: Certification Reporting System</h1>
+        </div>
+        <div class="crs-meta">
+            <div class="crs-meta-item">
+                <span class="crs-meta-label">Last Refresh</span>
+                <span class="crs-meta-value">{{ updated | raw }}</span>
+            </div>
+            {% block user %}{% endblock %}
         </div>
     </div>
-</div>
-</body>
+</header>
 
-{# <script type="text/javascript"> #}
-{# var _gaq = _gaq || []; #}
-{# _gaq.push(['_setAccount', 'UA-XXXXXXXX-X']); #}
-{# _gaq.push(['_trackPageview']); #}
+<main class="crs-main">
+    <div class="maincontent crs-container">
+        {% block layout %}{% endblock %}
+    </div>
+</main>
 
-{# (function () { #}
-{# var ga = document.createElement('script'); #}
-{# ga.type = 'text/javascript'; #}
-{# ga.async = true; #}
-{# ga.src = ('https:' == document.location.protocol ? 'https://ssl' : 'http://www') + '.google-analytics.com/ga.js'; #}
-{# var s = document.getElementsByTagName('script')[0]; #}
-{# s.parentNode.insertBefore(ga, s); #}
-{# })(); #}
-{# //</script> #}
+<footer class="footer crs-footer">
+    <div class="crs-container center">
+        <p>Questions? Contact the <a href="mailto:{{ email }}" target="_blank">Section 1 Referee Administrator</a>.</p>
+        {% if ( admin ) %}
+            <p>Find an issue with the Certification Reporting System? Log it in the <a href="{{ issueTracker }}"
+                                                                                       target="_blank">issue
+                    tracker</a><a class="crs-hidden-admin" href="{{ admin }}">.</a></p>
+        {% else %}
+            <p>Find an issue with the Certification Reporting System? Log it in the <a href="{{ issueTracker }}"
+                                                                                       target="_blank">issue
+                    tracker.</a></p>
+        {% endif %}
+        <p class="crs-version">Version {{ version }}</p>
+    </div>
+</footer>
+
 <script src="https://code.jquery.com/jquery-3.4.1.min.js"
         integrity="sha256-CSXorXvZcTkaix6Yvo6HppcZGetbYMGWSFlBw8HfCJo=" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"
@@ -82,4 +70,5 @@
         crossorigin="anonymous"></script>
 
 {% block script %}{% endblock %}
+</body>
 </html>

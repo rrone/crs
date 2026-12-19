@@ -29,9 +29,9 @@ abstract class AbstractController2 extends AbstractController
 
     // shared variables
     /**
-     * @var stdClass
+     * @var array<string, mixed>|stdClass|null
      */
-    protected stdClass $user;
+    protected array|stdClass|null $user = null;
 
     // view variables
     protected string $page_title;
@@ -60,8 +60,7 @@ abstract class AbstractController2 extends AbstractController
         if (!is_null($r)) {
             $this->request = $r;
             $this->session = $this->request->getSession();
-            $u = $this->session->get('user');
-            $this->user = is_null($u) ? new stdClass() : $u;
+            $this->user = $this->session->get('user');
         }
 
         $this->page_title = 'Section 1: Certification Reporting System';
@@ -88,7 +87,7 @@ abstract class AbstractController2 extends AbstractController
      * @param Request $request
      * @return null
      *
-     * @throws \Exception
+     * @throws \Exception|Exception
      */
     protected function logStamp(Request $request): null
     {
@@ -141,12 +140,28 @@ abstract class AbstractController2 extends AbstractController
         return $ts;
     }
 
+    protected function isSuperAdmin(): bool
+    {
+        if (!isset($this->session)) {
+            return false;
+        }
+
+        return $this->session->get('superadmin')
+            || ('Super Admin' === ($this->user->name ?? ''));
+    }
+
     /**
      * @throws Exception|DateMalformedStringException
      */
     protected function getBaseContent(): array
     {
         $updated = $this->getUpdateTimestamp();
+        $isSuperAdmin = $this->isSuperAdmin();
+        $managedUsers = [];
+
+        if ($isSuperAdmin) {
+            $managedUsers = $this->getAllUsersAsArray();
+        }
 
         return [
             'root' => $this->generateUrl('logon'),
@@ -155,6 +170,25 @@ abstract class AbstractController2 extends AbstractController
             'version' => $this->getParameter('app.version'),
             'updated' => $updated->format('Y-m-d H:i T'),
             'updatedTimestamp' => $updated->getTimestamp(),
+            'isSuperAdmin' => $isSuperAdmin,
+            'managedUsers' => $managedUsers,
         ];
+    }
+
+    protected function getAllUsersAsArray(): array
+    {
+        $users = [];
+        foreach ($this->dw->getAllUsers() as $row) {
+            $users[] = [
+                'id' => (int)($row['id'] ?? 0),
+                'name' => (string)($row['name'] ?? ''),
+                'enabled' => !empty($row['enabled']) ? 1 : 0,
+                'admin' => !empty($row['admin']) ? 1 : 0,
+                'section' => (string)($row['section'] ?? ''),
+            ];
+        }
+        usort($users, static fn(array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+
+        return $users;
     }
 }

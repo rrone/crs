@@ -1365,7 +1365,7 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         notify?: scalar|Param|null, // Default: false
  *         nickname?: scalar|Param|null, // Default: "Monolog"
  *         token?: scalar|Param|null,
- *         region?: scalar|Param|null,
+ *         region?: scalar|Param|null, // Default: null
  *         source?: scalar|Param|null,
  *         use_ssl?: bool|Param, // Default: true
  *         user?: mixed,

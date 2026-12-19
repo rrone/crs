@@ -2,9 +2,11 @@
 
 namespace App\Repository;
 
+use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine;
 use Exception;
+use Throwable;
 
 define("CurrentMY", "MY2021");
 
@@ -81,7 +83,7 @@ class DataWarehouse
      */
     private function properCaseNames(array $rows): array
     {
-        $today = new \DateTimeImmutable('today');
+        $today = new DateTimeImmutable('today');
 
         foreach ($rows as &$row) {
             foreach (self::NAME_COLUMNS as $col) {
@@ -205,6 +207,66 @@ class DataWarehouse
         $stmt->executeQuery([$user->name]);
 
         return null;
+    }
+
+    /**
+     * Fetch a single user row by numeric ID.
+     *
+     * @throws Doctrine\DBAL\Exception
+     */
+    public function getUserById(int $id): ?object
+    {
+        $rows = $this->conn->fetchAllAssociative(
+            'SELECT `id`, `name`, `enabled`, `admin`, `section` FROM crs_users WHERE `id` = ?',
+            [$id]
+        );
+
+        return $this->getZero($rows);
+    }
+
+    /**
+     * Create a new user in crs_users with a bcrypt-hashed password.
+     *
+     * @throws Doctrine\DBAL\Exception
+     */
+    public function createUser(string $name, string $password, int $enabled, int $admin, string $section): void
+    {
+        $hash = password_hash($password, PASSWORD_BCRYPT);
+        $this->conn->executeStatement(
+            'INSERT INTO crs_users (`name`, `hash`, `enabled`, `admin`, `section`) VALUES (?, ?, ?, ?, ?)',
+            [$name, $hash, $enabled, $admin, $section]
+        );
+    }
+
+    /**
+     * Modify an existing user in crs_users. Password hash is only updated when a non-empty password is supplied.
+     *
+     * @throws Doctrine\DBAL\Exception
+     */
+    public function updateUser(int $id, string $name, ?string $password, int $enabled, int $admin, string $section): void
+    {
+        if (null !== $password && '' !== $password) {
+            $hash = password_hash($password, PASSWORD_BCRYPT);
+            $this->conn->executeStatement(
+                'UPDATE crs_users SET `name` = ?, `hash` = ?, `enabled` = ?, `admin` = ?, `section` = ? WHERE `id` = ?',
+                [$name, $hash, $enabled, $admin, $section, $id]
+            );
+        } else {
+            $this->conn->executeStatement(
+                'UPDATE crs_users SET `name` = ?, `enabled` = ?, `admin` = ?, `section` = ? WHERE `id` = ?',
+                [$name, $enabled, $admin, $section, $id]
+            );
+        }
+    }
+
+    /**
+     * Delete a user from crs_users by numeric ID.
+     *
+     * @throws Doctrine\DBAL\Exception
+     */
+    public function deleteUserById(int $id): void
+    {
+        $this->conn->executeStatement('DELETE FROM crs_users WHERE `id` = ?', [$id]);
     }
 
     /**
@@ -1065,7 +1127,7 @@ class DataWarehouse
                     $placeholders = implode(', ', array_fill(0, count($adminIds), '?'));
                     $sql = "SELECT * FROM `$table` WHERE `AdminID` IN ($placeholders) AND `MY` >= ?";
                     $fetched = $this->conn->fetchAllAssociative($sql, array_merge(array_values($adminIds), [$MY]));
-                } catch (\Throwable) {
+                } catch (Throwable) {
                     $fetched = [];
                 }
             }
@@ -1083,7 +1145,7 @@ class DataWarehouse
                         $sql,
                         array_merge(array_values($firstNames), array_values($lastNames), [$MY])
                     );
-                } catch (\Throwable) {
+                } catch (Throwable) {
                     $fetched = [];
                 }
             }

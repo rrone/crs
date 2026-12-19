@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-define('xlsxFile', realpath(__DIR__.'/../../var/xlsx/CompositeRefCerts.xlsx'));
+define('xlsxFile2', realpath(__DIR__.'/../../var/xlsx/CompositeRefCerts.xlsx'));
 
 class ExportXl extends AbstractExporter
 {
@@ -21,32 +21,37 @@ class ExportXl extends AbstractExporter
     private DataWarehouse $dw;
 
     private string $outFileName;
+    public string $fileExtension;
 
     private string $uri;
 
     /**
      * ExportXl constructor.
      *
-     * @throws Exception
+     * @throws Exception|\Doctrine\DBAL\Exception
      */
     public function __construct(DataWarehouse $dataWarehouse)
     {
-        parent::__construct('xls');
-
         $this->dw = $dataWarehouse;
+
         $utc = $this->dw->getUpdateTimestamp();
         $ts = new DateTime($utc, new DateTimeZone('UTC'));
         $ts->setTimezone(new DateTimeZone('America/Los_Angeles'));
         $ts = $ts->format('Ymd_His');
-        $this->outFileName = 'Report_'.$ts.'.'.$this->getFileExtension();
+
+        $this->fileExtension = 'xlsx';
+        $this->outFileName = 'Report_'.$ts.'.'. $this->fileExtension;
+        $this->contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
     }
 
     /**
-     * @return Response
+     * @param Request $request
+     * @return BinaryFileResponse|RedirectResponse|Response
      *
      * @throws \Doctrine\DBAL\Exception
      */
-    public function invoke(Request $request)
+    public function invoke(Request $request): BinaryFileResponse|RedirectResponse|Response
     {
         $user1 = new stdClass();
 
@@ -134,7 +139,7 @@ class ExportXl extends AbstractExporter
                 break;
             case 'rxr':
                 $this->outFileName = "ExpiredRiskStatus.$u.$this->outFileName";
-                $results = $this->dw->getExpiredRiskRefs($userKey, $limit);
+                $results = $this->dw->getExpiredRiskRefs($userKey);
                 break;
             case 'nra':
                 if ($user1->admin) {
@@ -147,7 +152,7 @@ class ExportXl extends AbstractExporter
                 // @codeCoverageIgnoreEnd
             case 'xra':
                 if ($user1->admin) {
-                    $this->outFileName = 'RefAssessors.1.Report.'.$this->getFileExtension();
+                    $this->outFileName = 'RefAssessors.1.Report.'. $this->fileExtension;
                     $results = $this->dw->getRefAssessorsReport();
                 } else {
                     $results = null;
@@ -155,7 +160,7 @@ class ExportXl extends AbstractExporter
                 break;
             case 'xri':
                 if ($user1->admin) {
-                    $this->outFileName = 'RefInstructors.1.Report.'.$this->getFileExtension();
+                    $this->outFileName = 'RefInstructors.1.Report.'. $this->fileExtension;
                     $results = $this->dw->getRefInstructorsReport();
                 } else {
                     $results = null;
@@ -163,7 +168,7 @@ class ExportXl extends AbstractExporter
                 break;
             case 'xrie':
                 if ($user1->admin) {
-                    $this->outFileName = 'RefInstructorEvaluators.1.Report.'.$this->getFileExtension();
+                    $this->outFileName = 'RefInstructorEvaluators.1.Report.'. $this->fileExtension;
                     $results = $this->dw->getRefInstructorEvaluatorsReport();
                 } else {
                     $results = null;
@@ -171,7 +176,7 @@ class ExportXl extends AbstractExporter
                 break;
             case 'xnra':
                 if ($user1->admin) {
-                    $this->outFileName = 'NationalRefAssessors.1.Report.'.$this->getFileExtension();
+                    $this->outFileName = 'NationalRefAssessors.1.Report.'. $this->fileExtension;
                     $results = $this->dw->getRefNationalAssessorsReport();
                 } else {
                     $results = null;
@@ -190,37 +195,41 @@ class ExportXl extends AbstractExporter
         // generate the response
         if (is_null($results)) {
             return new RedirectResponse($baseURL);
-        } else {
-            $content = null;
-            if ($user1->section && 'crct' == $this->uri) {
-                // @codeCoverageIgnoreStart
-                if ('dev' === $_SERVER['APP_ENV']) {
-                    $this->generateExport($content, $results, $shName);
-                    file_put_contents(realpath(xlsxFile), $this->export($content));
-                }
-                // @codeCoverageIgnoreEnd
-
-                try {
-                    $response = new BinaryFileResponse(realpath(xlsxFile));
-                    // @codeCoverageIgnoreStart
-                } catch (Exception $e) {
-                    $response = new Response();
-
-                    $this->generateExport($content, [], $shName);
-                    $response->setContent($this->export($content));
-                }
-            // @codeCoverageIgnoreEnd
-            } else {
-                $response = new Response();
-                $this->generateExport($content, $results, $shName);
-                $response->setContent($this->export($content));
-            }
         }
+
+        $filePath = rtrim(sys_get_temp_dir(), '/').'/'.$this->outFileName;
+        $content = [];
+
+        if ($user1->section && 'crct' == $this->uri) {
+            // @codeCoverageIgnoreStart
+            if ('dev' === $_SERVER['APP_ENV']) {
+                $this->generateExport($content, $results, $shName);
+                $this->writeToFile($filePath, $content[$shName]['data'] ?? []);
+            }
+            // @codeCoverageIgnoreEnd
+
+            $resolvedPath = realpath(xlsxFile2);
+            if (false !== $resolvedPath && file_exists($resolvedPath)) {
+                $response = new BinaryFileResponse($resolvedPath);
+            } else {
+                // @codeCoverageIgnoreStart
+                $this->generateExport($content, [], $shName);
+                $this->writeToFile($filePath, $content[$shName]['data'] ?? []);
+                $response = new BinaryFileResponse($filePath);
+                // @codeCoverageIgnoreEnd
+            }
+        } else {
+            $this->generateExport($content, $results, $shName);
+            $this->writeToFile($filePath, $content[$shName]['data'] ?? []);
+            $response = new BinaryFileResponse($filePath);
+        }
+
         $response->headers->set('Content-Type', $this->contentType);
         $response->headers->set('Content-Disposition', 'attachment; filename='.$this->outFileName);
         $response->headers->set('Set-Cookie', 'fileDownload=true; path=/');
 
         return $response;
+
     }
 
     private function generateExport(&$content, array $certs, string $shName): void
@@ -295,8 +304,4 @@ class ExportXl extends AbstractExporter
         return date_diff(date_create($dob), date_create())->y > 17;
     }
 
-    private function age(string $dob): float
-    {
-        return date_diff(date_create($dob), date_create())->y;
-    }
 }

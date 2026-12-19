@@ -25,7 +25,6 @@ yarn-error.log
 
 ###> symfony/framework-bundle ###
 /.env.local
-/.env.local
 /.env.*.local
 /config/secrets/prod/prod.decrypt.private.php
 /public/bundles/

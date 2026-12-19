@@ -1040,3 +1040,18 @@ a.btn:hover {
         border-right: none;
     }
 }
+
+/* Mobile portrait & landscape: release frozen header and footer so the full page scrolls */
+@media (max-width: 767.98px), (orientation: landscape) and (max-height: 500px) {
+    body.crs-body {
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow-y: auto;
+    }
+
+    .crs-main {
+        flex: 1 0 auto;
+        overflow-y: visible;
+    }
+}

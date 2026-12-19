@@ -673,9 +673,9 @@ class ReportsController extends AbstractController2
         $html .= "<hr>\n";
         $hrefEnd = $this->generateUrl('end');
 
-        $html .= '<h3 class="center">';
-
-        $html .= "<a href=$hrefEnd >Log Off</a></h3>\n";
+        $html .= "<div class=\"center\">\n";
+        $html .= "<a href=\"$hrefEnd\" class=\"btn btn-primary btn-sm\">Log Off</a>\n";
+        $html .= "</div>\n";
 
         return $html;
     }

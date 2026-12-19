@@ -16,3 +16,19 @@
         </section>
     </div>
 {% endblock %}
+
+{% block script %}
+<script>
+    (function ($) {
+        $('#login-toggle-password').on('click', function () {
+            var $input = $('#login-password');
+            var show = $input.attr('type') === 'password';
+            $input.attr('type', show ? 'text' : 'password');
+            $('#login-eye-show').toggleClass('d-none', show);
+            $('#login-eye-hide').toggleClass('d-none', !show);
+            var label = show ? 'Hide password' : 'Show password';
+            $(this).attr('aria-label', label).attr('title', label);
+        });
+    })(jQuery);
+</script>
+{% endblock %}

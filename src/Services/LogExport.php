@@ -23,7 +23,7 @@ class LogExport extends AbstractExporter
 
         $this->dw = $dataWarehouse;
 
-        $this->outFileName = 'Log_'.date('Ymd_His').'.'.$this->getFileExtension();
+        $this->outFileName = 'Log_'.date('Ymd_His').'.'. $this->fileExtension;
     }
 
     /**

@@ -7,13 +7,13 @@
 
     {% block head %}{% endblock %}
 
-    <link rel="icon" href="{{ url('logon') }}build/s1logo_crs.png" sizes="16x16">
+    <link rel="icon" href="{{ asset('build/s1logo_crs.png') }}" sizes="16x16">
     <link rel="stylesheet"
           href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css"
           integrity="sha384-ggOyR0iXCbMQv3Xipma34MD+dH/1fQ784/j6cY/iJTQUOhcWr7x9JvoRxT2MZw1T"
           crossorigin="anonymous">
-    <link rel="stylesheet" href="{{ url('logon') }}build/app.css?v=20261218-2">
-    <link rel="apple-touch-icon-precomposed" href="{{ url('logon') }}build/s1logo_crs.png"/>
+    <link rel="stylesheet" href="{{ asset('build/app.css') }}?v=20261220-1">
+    <link rel="apple-touch-icon-precomposed" href="{{ asset('build/s1logo_crs.png') }}"/>
     <style>
         {% block style %}{% endblock %}
     </style>
@@ -25,7 +25,7 @@
 <header class="crs-header">
     <div class="crs-container crs-header-inner">
         <div class="crs-brand">
-            <img src="{{ url('logon') }}build/ayso_logo.jpg" alt="AYSO logo" class="crs-logo">
+            <img src="{{ asset('build/ayso_logo.jpg') }}" alt="AYSO logo" class="crs-logo">
             <h1 class="crs-title">Section 1: Certification Reporting System</h1>
         </div>
         <div class="crs-meta">
@@ -98,7 +98,8 @@
                                         data-name="{{ u.name }}"
                                         data-enabled="{{ u.enabled }}"
                                         data-admin="{{ u.admin }}"
-                                        data-section="{{ u.section }}">
+                                        data-section="{{ u.section }}"
+                                        data-area="{{ u.area }}">
                                     {{ u.name }}
                                 </option>
                             {% endfor %}
@@ -136,14 +137,20 @@
                         </div>
 
                         <div class="form-group mb-0">
-                            <label for="sa-section" class="col-form-label pb-1">Section Number</label>
-                            <div class="d-flex align-items-center" style="gap: 1.5rem;">
-                                <input type="text" id="sa-section" name="section" class="form-control w-50" value="1" placeholder="e.g. 1">
-                                <div class="custom-control custom-checkbox">
+                            <div class="d-flex align-items-end flex-wrap" style="gap: 1rem;">
+                                <div>
+                                    <label for="sa-section" class="col-form-label pb-1 d-block">Section</label>
+                                    <input type="text" id="sa-section" name="section" class="form-control" style="width: 90px;" value="1" placeholder="e.g. 1">
+                                </div>
+                                <div>
+                                    <label for="sa-area" class="col-form-label pb-1 d-block">Area</label>
+                                    <input type="text" id="sa-area" name="area" class="form-control text-uppercase" style="width: 90px;" maxlength="1" pattern="[A-Za-z]" placeholder="e.g. A" autocomplete="off">
+                                </div>
+                                <div class="custom-control custom-checkbox pb-2">
                                     <input type="checkbox" class="custom-control-input" id="sa-enabled" name="enabled" value="1" checked>
                                     <label class="custom-control-label" for="sa-enabled">Enabled</label>
                                 </div>
-                                <div class="custom-control custom-checkbox">
+                                <div class="custom-control custom-checkbox pb-2">
                                     <input type="checkbox" class="custom-control-input" id="sa-admin" name="admin" value="1">
                                     <label class="custom-control-label" for="sa-admin">Admin</label>
                                 </div>
@@ -188,6 +195,7 @@
         var $password = $('#sa-password');
         var $passwordHint = $('#sa-password-hint');
         var $section = $('#sa-section');
+        var $area = $('#sa-area');
         var $enabled = $('#sa-enabled');
         var $admin = $('#sa-admin');
         var $deleteWarning = $('#sa-delete-warning');
@@ -209,12 +217,14 @@
             if (!$opt.length) {
                 $username.val('');
                 $section.val('');
+                $area.val('');
                 $enabled.prop('checked', false);
                 $admin.prop('checked', false);
                 return;
             }
             $username.val($opt.data('name') || '');
             $section.val($opt.data('section') !== undefined ? String($opt.data('section')) : '');
+            $area.val($opt.data('area') !== undefined ? String($opt.data('area')) : '');
             $enabled.prop('checked', Number($opt.data('enabled')) === 1);
             $admin.prop('checked', Number($opt.data('admin')) === 1);
             $password.val('');
@@ -247,6 +257,7 @@
                 $username.val('');
                 $password.val('');
                 $section.val('1');
+                $area.val('');
                 $enabled.prop('checked', true);
                 $admin.prop('checked', false);
                 $applyBtn.text('Apply').removeClass('btn-danger').addClass('btn-primary');
@@ -276,13 +287,21 @@
                     .attr('data-name', u.name)
                     .attr('data-enabled', u.enabled)
                     .attr('data-admin', u.admin)
-                    .attr('data-section', u.section);
+                    .attr('data-section', u.section)
+                    .attr('data-area', u.area || '');
                 if (selectId && Number(u.id) === Number(selectId)) {
                     $opt.prop('selected', true);
                 }
                 $selectUser.append($opt);
             });
         }
+
+        $area.on('input', function () {
+            var cleaned = ($(this).val() || '').replace(/[^a-zA-Z]/g, '').slice(0, 1).toUpperCase();
+            if ($(this).val() !== cleaned) {
+                $(this).val(cleaned);
+            }
+        });
 
         $('#sa-toggle-password').on('click', function () {
             setPasswordVisible($password.attr('type') === 'password');
@@ -329,6 +348,7 @@
                     name: $username.val(),
                     password: $password.val(),
                     section: $section.val(),
+                    area: $area.val().toUpperCase(),
                     enabled: $enabled.is(':checked') ? 1 : 0,
                     admin: $admin.is(':checked') ? 1 : 0
                 }
@@ -342,6 +362,7 @@
                         $username.val('');
                         $password.val('');
                         $section.val('1');
+                        $area.val('');
                         $enabled.prop('checked', true);
                         $admin.prop('checked', false);
                     } else if (mode === 'modify') {

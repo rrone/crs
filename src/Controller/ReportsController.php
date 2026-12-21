@@ -207,7 +207,7 @@ class ReportsController extends AbstractController2
         }
 
         $stream = fopen('php://temp', 'r+');
-        fputcsv($stream, ['AdminID', 'First Name', 'Last Name', 'Email'], ',', '"', '\\');
+        fputcsv($stream, ['AdminID', 'First Name', 'Last Name', 'Email'], ',', '"', '');
 
         foreach ($results as $row) {
             fputcsv($stream, [
@@ -215,7 +215,7 @@ class ReportsController extends AbstractController2
                 $row['First_Name'] ?? '',
                 $row['Last_Name'] ?? '',
                 $row['Email'] ?? '',
-            ], ',', '"', '\\');
+            ], ',', '"', '');
         }
 
         rewind($stream);
@@ -279,7 +279,7 @@ class ReportsController extends AbstractController2
             return $this->renderPage($search);
         }
 
-        $rawHeaders = fgetcsv($handle, 0, ',', '"', '\\');
+        $rawHeaders = fgetcsv($handle, 0, ',', '"', '');
         if (!is_array($rawHeaders) || empty($rawHeaders)) {
             fclose($handle);
             $search['csvError'] = 'The uploaded CSV file is empty.';
@@ -323,7 +323,7 @@ class ReportsController extends AbstractController2
             'lastNames' => [],
         ];
 
-        while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+        while (($row = fgetcsv($handle, 0, ',', '"', '')) !== false) {
             $adminId = null !== $colMap['adminid'] ? trim((string) ($row[$colMap['adminid']] ?? '')) : '';
             $firstName = null !== $colMap['first_name'] ? trim((string) ($row[$colMap['first_name']] ?? '')) : '';
             $lastName = null !== $colMap['last_name'] ? trim((string) ($row[$colMap['last_name']] ?? '')) : '';

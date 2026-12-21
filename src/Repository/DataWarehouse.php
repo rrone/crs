@@ -217,7 +217,7 @@ class DataWarehouse
     public function getUserById(int $id): ?object
     {
         $rows = $this->conn->fetchAllAssociative(
-            'SELECT `id`, `name`, `enabled`, `admin`, `section` FROM crs_users WHERE `id` = ?',
+            'SELECT `id`, `name`, `enabled`, `admin`, `section`, `area` FROM crs_users WHERE `id` = ?',
             [$id]
         );
 
@@ -229,12 +229,12 @@ class DataWarehouse
      *
      * @throws Doctrine\DBAL\Exception
      */
-    public function createUser(string $name, string $password, int $enabled, int $admin, string $section): void
+    public function createUser(string $name, string $password, int $enabled, int $admin, string $section, string $area): void
     {
         $hash = password_hash($password, PASSWORD_BCRYPT);
         $this->conn->executeStatement(
-            'INSERT INTO crs_users (`name`, `hash`, `enabled`, `admin`, `section`) VALUES (?, ?, ?, ?, ?)',
-            [$name, $hash, $enabled, $admin, $section]
+            'INSERT INTO crs_users (`name`, `hash`, `enabled`, `admin`, `section`, `area`) VALUES (?, ?, ?, ?, ?, ?)',
+            [$name, $hash, $enabled, $admin, $section, $area]
         );
     }
 
@@ -243,18 +243,18 @@ class DataWarehouse
      *
      * @throws Doctrine\DBAL\Exception
      */
-    public function updateUser(int $id, string $name, ?string $password, int $enabled, int $admin, string $section): void
+    public function updateUser(int $id, string $name, ?string $password, int $enabled, int $admin, string $section, string $area): void
     {
         if (null !== $password && '' !== $password) {
             $hash = password_hash($password, PASSWORD_BCRYPT);
             $this->conn->executeStatement(
-                'UPDATE crs_users SET `name` = ?, `hash` = ?, `enabled` = ?, `admin` = ?, `section` = ? WHERE `id` = ?',
-                [$name, $hash, $enabled, $admin, $section, $id]
+                'UPDATE crs_users SET `name` = ?, `hash` = ?, `enabled` = ?, `admin` = ?, `section` = ?, `area` = ? WHERE `id` = ?',
+                [$name, $hash, $enabled, $admin, $section, $area, $id]
             );
         } else {
             $this->conn->executeStatement(
-                'UPDATE crs_users SET `name` = ?, `enabled` = ?, `admin` = ?, `section` = ? WHERE `id` = ?',
-                [$name, $enabled, $admin, $section, $id]
+                'UPDATE crs_users SET `name` = ?, `enabled` = ?, `admin` = ?, `section` = ?, `area` = ? WHERE `id` = ?',
+                [$name, $enabled, $admin, $section, $area, $id]
             );
         }
     }

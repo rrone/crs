@@ -185,6 +185,7 @@ abstract class AbstractController2 extends AbstractController
                 'enabled' => !empty($row['enabled']) ? 1 : 0,
                 'admin' => !empty($row['admin']) ? 1 : 0,
                 'section' => (string)($row['section'] ?? ''),
+                'area' => (string)($row['area'] ?? ''),
             ];
         }
         usort($users, static fn(array $a, array $b): int => strcasecmp($a['name'], $b['name']));

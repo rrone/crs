@@ -1,4 +1,20 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
 parameters:
+  # Defaults for the environment variables below; override them in the local env file
+    env(DEFAULT_URI): 'https://crsd.vhx.cloud:8443'
+    env(APP_VERSION): '2026.12.21.00'
+    env(APP_BANNER): ''
+    env(SECTION_NAME): ''
+    env(SECTION_TITLE): 'Referee Scheduler'
+    env(SECTION_HEADER): 'Event Referee Scheduler'
+    env(ASSIGNOR_NAME): 'Jody Kinsey'
+    env(ASSIGNOR_ROLE): 'Section 1 Referee Assignor'
+    env(ASSIGNOR_EMAIL): 'jodykinsey23@gmail.com'
+    env(SRA_NAME): 'Rick Roberts'
+    env(SRA_EMAIL): 'sra1emeritus@gmail.com'
+    env(SRA_SUBJECT): 'subject=Suggestion for a CRS report'
+    env(ISSUE_TRACKER_URL): 'https://github.com/rrone/crs/issues?q=is%%3Aissue+project%%3Arrone%%2Fcrs%%2F1'
+
     # Application Core
     locale: 'en'
     app.version: '%env(APP_VERSION)%'

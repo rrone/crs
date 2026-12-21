@@ -5,7 +5,7 @@ set -e
 
 ayso="$HOME"/development/_websites
 
-dev="${ayso}"/_dev/crs
+dev="${ayso}"/_dev/crsd
 config="${dev}"/config
 
 prod="${ayso}"/_services/crs
@@ -36,7 +36,8 @@ mkdir "${prod}"
 echo
 
 echo ">>> Copying app to distribution..."
-cp ./.env "${prod}"/.env
+cp ./.env.prod "${prod}"/.env
+cp ./.env.prod.local "${prod}"/.env.prod.local
 cp -f ./*.json "${prod}"
 cp -f ./*.lock "${prod}"
 cp -f ./*.md "${prod}"
@@ -81,8 +82,6 @@ cd "${prod}"
     rm -rf .yarn
 
     bin/console cache:clear
-
-    ln -s public ../public_html
 
 cd "${dev}"
 

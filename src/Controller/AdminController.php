@@ -77,6 +77,11 @@ class AdminController extends AbstractController2
         $enabled = $request->request->getBoolean('enabled') ? 1 : 0;
         $admin = $request->request->getBoolean('admin') ? 1 : 0;
         $section = trim((string) $request->request->get('section', ''));
+        $area = strtoupper(trim((string) $request->request->get('area', '')));
+
+        if ('' !== $area && !preg_match('/^[A-Z]$/', $area)) {
+            return new JsonResponse(['ok' => false, 'message' => 'Area must be a single letter (A–Z).'], Response::HTTP_BAD_REQUEST);
+        }
 
         $fetchList = function (): array {
             $users = $this->getAllUsersAsArray();
@@ -96,7 +101,7 @@ class AdminController extends AbstractController2
                     return new JsonResponse(['ok' => false, 'message' => "User \"$name\" already exists."], Response::HTTP_CONFLICT);
                 }
 
-                $this->dw->createUser($name, $password, $enabled, $admin, $section);
+                $this->dw->createUser($name, $password, $enabled, $admin, $section, $area);
                 $this->dw->logInfo('CRS', ($this->user->name ?? 'Super Admin').": Created user $name");
 
                 return new JsonResponse([
@@ -118,7 +123,7 @@ class AdminController extends AbstractController2
                     return new JsonResponse(['ok' => false, 'message' => 'Username is required.'], Response::HTTP_BAD_REQUEST);
                 }
 
-                $this->dw->updateUser($userId, $name, '' !== $password ? $password : null, $enabled, $admin, $section);
+                $this->dw->updateUser($userId, $name, '' !== $password ? $password : null, $enabled, $admin, $section, $area);
                 $this->dw->logInfo('CRS', ($this->user->name ?? 'Super Admin').": Updated user $name");
 
                 return new JsonResponse([
